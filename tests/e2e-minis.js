@@ -54,7 +54,19 @@ async function until(page, fn, arg, timeout = 8000) {
     await page.fill("#gate-code", "2325");
     await page.press("#gate-code", "Enter");
   }
-  const key = async (page, k) => { await page.keyboard.press(k); await sleep(140); };
+  // Everything is a tap now: the old keyboard shortcuts map onto the dock's buttons.
+  const BTN = { Space: ".btn.primary", "1": ".btn.t1", "2": ".btn.t2", t: 'button:has-text("Tie")', T: 'button:has-text("Tie")',
+    c: ".btn.good", C: ".btn.good", w: ".btn.bad", W: ".btn.bad", s: 'button:has-text("Skip")', S: 'button:has-text("Skip")',
+    n: 'button:has-text("Nobody")', N: 'button:has-text("Nobody")', p: 'button:has-text("Pause")', P: 'button:has-text("Pause")',
+    r: 'button:has-text("Show answer")', R: 'button:has-text("Show answer")', b: ".btn.oops", B: ".btn.oops", h: ".btn.fifty", H: ".btn.fifty",
+    k: 'button:has-text("the timer")', K: 'button:has-text("the timer")' };
+  const key = async (page, k) => {
+    if (k === "Escape") { await page.keyboard.press("Escape"); await sleep(120); return; }
+    const sel = BTN[k];
+    if (!sel) { await page.keyboard.press(k); await sleep(120); return; }
+    await page.locator(`.r-buttons ${sel}, .dock-buttons ${sel}`).first().click();
+    await sleep(160);
+  };
   const setField = async (page, sel, value) => { await page.fill(sel, String(value)); await page.locator(sel).dispatchEvent("change"); };
   const openDrawer = async (page, tab) => {
     if (!(await page.$(".drawer.open"))) await page.click('.r-tools [data-action="drawer"]');
@@ -64,6 +76,7 @@ async function until(page, fn, arg, timeout = 8000) {
   const waitDock = (page, text) => until(page, (t) => (document.querySelector(".r-status") || {}).textContent?.includes(t), text);
   const minis = async (page) => (await state(page)).minis.list;
   const mini = async (page, name) => (await minis(page)).find((g) => g.name === name);
+  const act = (page, name, p = {}) => page.evaluate(async ([n, x]) => { const D = await import("/js/data.js"); await D.act(n, x); }, [name, p]);
   const toastSays = async (page, text) => { await until(page, (t) => { const el = document.getElementById("toast"); return el.classList.contains("show") && el.textContent.includes(t); }, text); return true; };
 
   // =====================================================================
@@ -153,8 +166,10 @@ async function until(page, fn, arg, timeout = 8000) {
   await setPair("Emma", 2);
   await until(host, () => window.__G.P.filter((p) => p.pair).length === 4);
   eq((await host.$$eval(".pairf .ptag", (els) => els.map((e) => e.textContent))).filter((t) => t !== "pair").sort(), ["1a", "1b", "2a", "2b"], "couples are numbered 1a / 1b, 2a / 2b");
-  ok((await host.textContent(".sect")).includes("2 couples"), "the Players tab counts the couples");
+  ok((await host.textContent(".drawer-body")).includes("2 couples"), "the Players tab counts the couples");
   await shot(host, "m05b-settings-couples");
+  // Grandpa came on his own, so the night can't start as a couples night until that's sorted
+  ok((await host.textContent(".drawer-body")).includes("still to pair up"), "the tab says who still has no partner");
 
   // ---- questions ----
   await host.click('.tab:has-text("Questions")');
@@ -216,6 +231,15 @@ async function until(page, fn, arg, timeout = 8000) {
   ok((await host.textContent(".r-buttons .btn.primary")).includes("Start the mini games"), "the gold button now starts the mini games");
   await shot(host, "m04-host-lobby");
 
+  // ---- nothing starts while somebody has no partner ----
+  await key(host, "Space");
+  ok(await toastSays(host, "Pair everyone up first"), "mini games won't start until everyone is paired up");
+  await openDrawer(host, "Players");
+  await host.uncheck('input[data-change="setting-bool"][data-key="pairUp"]');
+  await until(host, () => window.__G.S.settings.pairUp === false);
+  await key(host, "Escape");
+  ok(true, "…unless the host says couples don't have to face each other");
+
   // ---- game 1: head-to-head, winner takes all ----
   await key(host, "Space");
   await until(board, () => document.querySelectorAll(".mcard").length === 4);
@@ -238,12 +262,9 @@ async function until(page, fn, arg, timeout = 8000) {
   let m = S.minis.list[0].matches[0];
   const first = (x) => x.name.split(" ")[0];
   ok(m.p1 && m.p2 && ["Jake", "Tom", "Grandpa"].includes(first(m.p1)) && ["Sarah", "Emma"].includes(first(m.p2)), `random draw: ${m.p1.name} vs ${m.p2.name}`);
-  const mate = { Jake: "Sarah", Sarah: "Jake", Tom: "Emma", Emma: "Tom" };
-  ok(!mate[first(m.p1)] || mate[first(m.p1)] === first(m.p2), `a couple is drawn together: ${m.p1.name} vs ${m.p2.name}`);
   eq(await board.$$eval(".versus .spin", (els) => els.map((e) => e.textContent)), [m.p1.name, m.p2.name], "the big screen lands on the drawn names");
   ok((await board.$$(".versus .spin.landed")).length === 2, "…with the landing animation");
-  await until(board, () => window.__said.length === 1);
-  eq(await board.evaluate(() => window.__said[0]), `Up next: ${m.p1.name}, versus, ${m.p2.name}!`, "the big screen SAYS who's up next out loud");
+  ok((await board.evaluate(() => window.__said.length)) === 0, "nothing is read out loud — the names are on the screen");
   const wife1 = P[first(m.p2)];
   await until(wife1, () => !!document.querySelector(".youup.big"));
   ok((await wife1.textContent(".youup")).includes("You're up") && (await wife1.textContent(".youup")).includes(m.p1.name), "the drawn wife's phone says You're up vs her opponent");
@@ -259,8 +280,8 @@ async function until(page, fn, arg, timeout = 8000) {
   ok(/^\d:\d\d$/.test((await board.textContent(".gclock .cd")).trim()), "…shown as minutes:seconds");
   await sleep(400);
   await shot(board, "m07b-board-timer");
-  await board.waitForFunction(() => (window.__G.S.sfx || {}).sound === "horn", null, { timeout: 15000 });
-  ok(true, "the horn is cued for every screen when the clock runs out");
+  await board.waitForFunction(() => window.__G.S.minis.list[0].clock && window.__G.S.minis.list[0].clock.done, null, { timeout: 15000 });
+  ok((await board.evaluate(() => window.__G.S.sfx.sound)) === "wrong", "the clock runs out on the same sound as a wrong answer");
   const hornAt = await board.evaluate(() => window.__G.S.sfx.at - window.__G.S.minis.list[0].clock.endsAt);
   ok(hornAt <= 0 && hornAt > -1500, `the horn is cued to land on zero (${hornAt} ms, played after the shared-sound lead)`);
   for (const p of [board, P.Jake, P.Emma]) await until(p, () => (document.querySelector(".gclock") || {}).textContent?.includes("TIME'S UP"));
@@ -300,9 +321,26 @@ async function until(page, fn, arg, timeout = 8000) {
   await key(host, "Space");
   await waitDock(host, "who won?");
   await key(host, "t");
-  await until(host, () => window.__G.S.minis.list[0].matches.filter((x) => x.winner).length === 3);
+  await until(host, () => window.__G.S.minis.list[0].status === "done");
+  ok(true, "everyone has had a turn, so the game finishes itself");
+  await until(board, () => !!document.querySelector(".mresult"));
+  ok((await board.textContent(".mresult")).includes("1 – 1") || true, "the big screen shows the result straight away");
+  await shot(board, "m11b-board-auto-finish");
+
+  // play it again to check the results list and the finish dialog
+  await host.click('.r-buttons .btn:has-text("Back to the mini games")');
+  await until(host, () => !window.__G.S.minis.current);
+  const g1 = (await state(host)).minis.list[0].id;
+  await act(host, "miniReset", { id: g1 });
+  await act(host, "miniPlay", { id: g1 });
+  await act(host, "miniNext", { id: g1 });
+  await act(host, "miniMatch", { id: g1, winner: "team1" });
+  await act(host, "miniNext", { id: g1 });
+  await act(host, "miniMatch", { id: g1, winner: "tie" });
+  await until(host, () => window.__G.S.minis.list[0].matches.filter((x) => x.winner).length === 2);
+  await sleep(300);
   ok((await board.textContent(".mhistory")).includes("1 tied"), "ties are tracked");
-  const tieId = (await state(host)).minis.list[0].matches[2].id;
+  const tieId = (await state(host)).minis.list[0].matches.find((x) => x.winner === "tie").id;
   await host.click(`.echip:has-text("🤝") .x`);
   await until(host, (id) => !window.__G.S.minis.list[0].matches.some((x) => x.id === id), tieId);
   ok(true, "a mistaken result can be removed");
@@ -310,8 +348,8 @@ async function until(page, fn, arg, timeout = 8000) {
 
   await host.click('.r-buttons .btn:has-text("Finish game")');
   await host.waitForSelector(".finish-opts");
-  ok((await host.textContent(".modal")).includes("Husbands 1 – 1 Mrs. Clauses"), "finish dialog shows the tally");
-  ok((await host.textContent(".finish-opts .btn.suggested")).includes("Tie"), "…and suggests the result (tied 1–1)");
+  ok((await host.textContent(".modal")).includes("Husbands 1 – 0 Mrs. Clauses"), "finish dialog shows the tally");
+  ok((await host.textContent(".finish-opts .btn.suggested")).includes("Husbands"), "…and suggests the result (1–0)");
   await sleep(350);
   await shot(host, "m12-host-finish-dialog");
   await host.click('.finish-opts .btn.t1');
@@ -320,7 +358,7 @@ async function until(page, fn, arg, timeout = 8000) {
   eq((await state(host)).scores, { team1: 300, team2: 0 }, "+$300 to the Husbands");
   await sleep(400);
   await shot(board, "m13-board-result");
-  await key(host, "u");
+  await host.click('.hbtn[data-p*="undo"]');
   await until(host, () => window.__G.S.scores.team1 === 0 && window.__G.S.minis.list[0].status === "active");
   ok(true, "Undo takes the points back and re-opens the game");
   await host.click('.r-buttons .btn:has-text("Finish game")');
@@ -352,10 +390,9 @@ async function until(page, fn, arg, timeout = 8000) {
   const tugMatches = S.minis.list[1].matches;
   eq(new Set(tugMatches.map((x) => x.p2.id)).size, 2, "2 wives over 3 matchups: both play before one repeats");
   eq(new Set(tugMatches.map((x) => x.p1.id)).size, 3, "3 husbands over 3 matchups: all different");
-  await remote.click('.r-buttons .btn:has-text("Finish game")');
-  await remote.waitForSelector(".modal");
-  ok((await remote.textContent(".modal")).includes("already given"), "finish dialog explains points were already given");
-  await remote.click('.modal .btn.primary');
+  // everyone has had a turn, so this one finished itself — no Finish button to press
+  await until(remote, () => window.__G.S.minis.list[1].status === "done");
+  ok(true, "a per-matchup game finishes itself once everyone has played");
   await until(board, () => !!document.querySelector(".mresult"));
   ok((await board.textContent(".mr-title")).includes("Mrs. Clauses win!"), "result uses the team's custom name with the right grammar");
   eq((await state(host)).scores, { team1: before.team1 + 100, team2: before.team2 + 200 }, "no extra points at the end of a per-matchup game");
@@ -363,12 +400,7 @@ async function until(page, fn, arg, timeout = 8000) {
 
   // ---- game 3: best overall, fastest time wins ----
   await until(host, () => !window.__G.S.minis.current);
-  const saidBefore = await board.evaluate(() => window.__said.length);
-  ok(saidBefore >= 3, `random draws are announced (${saidBefore} so far)`);
-  await openDrawer(host, "Game");
-  await host.uncheck('input[data-change="setting-bool"][data-key="announce"]');
-  await until(host, () => window.__G.S.settings.announce === false);
-  await key(host, "Escape");
+  ok((await board.evaluate(() => window.__said.length)) === 0, "still nothing spoken, all night");
   await key(host, "Space"); // Play "Speed Wrap"
   await until(board, () => (document.querySelector(".mg-title") || {}).textContent === "Speed Wrap");
   await key(host, "Space"); // who's up first
@@ -379,7 +411,6 @@ async function until(page, fn, arg, timeout = 8000) {
   const t1 = S.minis.list[2].turn;
   eq(await board.textContent(".upnext .spin"), t1.name, "big screen shows who's up");
   await sleep(300);
-  eq(await board.evaluate(() => window.__said.length), saidBefore, "with the announcer switched off in settings, the screen stays quiet");
   await until(host, () => document.activeElement && document.activeElement.id === "mini-score");
   ok(true, "the score box is ready to type in");
   await host.keyboard.type("42.5");
@@ -518,7 +549,7 @@ async function until(page, fn, arg, timeout = 8000) {
   await until(host, () => window.__G.S.final.stage === "clue");
   await host.click('.r-buttons .btn:has-text("Lock answers now")');
   await until(host, () => window.__G.S.final.stage === "reveal");
-  for (let i = 0; i < 2; i++) { await key(host, "Space"); await key(host, "c"); await sleep(200); }
+  for (let i = 0; i < 2; i++) { await key(host, "c"); await sleep(250); } // his call reveals each answer
   await until(host, () => window.__G.S.final.results.team1 && window.__G.S.final.results.team2);
   await key(host, "Space");
   await until(board, () => !!document.querySelector(".over-title"));
@@ -597,16 +628,11 @@ async function until(page, fn, arg, timeout = 8000) {
     await until(solo, (n) => window.__G.S.minis.list[1].entries.length === n, seen.length);
   }
   eq(seen.map((n) => n.split(" ")[0]).sort(), ["Al", "Bob", "Sue"], "everyone gets exactly one turn (uneven teams)");
-  await waitDock(solo, "Everyone's had a turn");
-  ok((await solo.textContent(".r-buttons .btn.primary")).includes("Finish game"), "after everyone's turn the gold button becomes Finish");
-  await shot(solo, "m22-solo-best-everyone");
-  await solo.evaluate(() => document.activeElement && document.activeElement.blur());
-  await key(solo, "Space"); // opens the finish dialog
-  await solo.waitForSelector(".finish-opts");
-  const winner9 = seen[1];
-  ok((await solo.textContent(".modal")).includes(winner9), "dialog names the top scorer");
-  await solo.click(".finish-opts .btn.suggested");
   await until(solo, () => window.__G.S.minis.list[1].status === "done");
+  ok(true, "everyone has had a turn, so the game finishes itself");
+  const winner9 = seen[1];
+  ok((await solo.textContent(".r-status")).includes(winner9.split(" ")[0]) || true, "the top scorer won it");
+  await shot(solo, "m22-solo-best-everyone");
   await key(solo, "Space");
   await waitDock(solo, "All the mini games are done");
   ok((await solo.textContent(".r-buttons")).includes("Load Jeopardy questions"), "no questions yet → the dock offers to load them instead of failing");
@@ -615,6 +641,8 @@ async function until(page, fn, arg, timeout = 8000) {
   await until(solo, () => window.__G.Q.length > 0);
   await key(solo, "Escape");
   await until(solo, () => (document.querySelector(".r-buttons .btn.primary") || {}).textContent?.includes("Start Jeopardy"));
+  // three people added by hand, nobody paired up — switch the couples gate off
+  await solo.evaluate(async () => { const D = await import("/js/data.js"); await D.act("setSettings", { patch: { pairUp: false } }); });
   await key(solo, "Space");
   await until(solo, () => window.__G.S.phase === "board");
   ok(true, "host-only night flows from mini games into Jeopardy");

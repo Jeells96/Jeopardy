@@ -16,8 +16,8 @@ export function renderRemote(G) {
     <header class="r-top">
       <div class="r-brand">🎅 Jaren's Control <small>${esc(roundLabel(S))}</small></div>
       <div class="r-tools">
-        <button class="hbtn sm" data-action="act" data-p='{"name":"undo","p":{}}'${last ? "" : " disabled"} title="Undo last score change (U)">↶ Undo</button>
-        <button class="${cls("hbtn sm", G.soundOn && "on")}" data-action="toggle-sound" title="Sound on this screen (M)">${G.soundOn ? "🔊" : "🔇"}</button>
+        <button class="hbtn sm" data-action="act" data-p='{"name":"undo","p":{}}'${last ? "" : " disabled"} title="Undo the last score change">↶ Undo</button>
+        <button class="${cls("hbtn sm", G.soundOn && "on")}" data-action="toggle-sound" title="Sound on this screen">${G.soundOn ? "🔊" : "🔇"}</button>
         <a class="hbtn sm" href="#/board" target="_blank" rel="noopener" title="Open the projector board">📺 Board</a>
         <button class="hbtn sm" data-action="drawer" data-p='{"tab":"game"}' title="Settings">⚙</button>
       </div>
@@ -26,7 +26,7 @@ export function renderRemote(G) {
     ${secret(G)}
     <div class="r-status">${steps.status}</div>
     ${steps.panel ? `<div class="r-panel">${steps.panel}</div>` : ""}
-    <div class="r-buttons">${renderButtons(steps.buttons, { showKeys: false })}</div>
+    <div class="r-buttons">${renderButtons(steps.buttons)}</div>
     ${S.phase === "board" ? miniGrid(G) : ""}
     ${remoteMinis(G)}
     <div class="r-foot"><span class="muted">Put 📺 Board on the projector — keep this screen private 🤫</span></div>
@@ -47,16 +47,6 @@ function secret(G) {
       extra += `<div class="s-mcq">Correct choice: <b>${"ABCDEF"[q.correctIndex]}. ${esc(q.choices[q.correctIndex])}</b>`
         + (gone.length ? ` <small class="muted">· crossed off: ${gone.map((i) => `${"ABCDEF"[i]}. ${esc(q.choices[i])}`).join(", ")}</small>` : "")
         + `</div>`;
-    }
-    const key = E.lockKey(c);
-    if (c.stage === "answering" && q.type !== "mcq") {
-      const sp = G.spoken && G.spoken.key === key ? G.spoken : null;
-      if (sp && sp.text) {
-        const m = answerMatches(sp.text, q.answer);
-        extra += `<div class="s-heard ${m ? "match" : "nomatch"}">✍️ Typed: “${esc(sp.text)}” <b>${m ? "— matches ✅" : "— not a clear match"}</b></div>`;
-      } else {
-        extra += `<div class="s-heard muted">✍️ Waiting for their typed answer…</div>`;
-      }
     }
     return `<div class="secret">
       <div class="s-head"><span>${esc(q.category)}</span><span>${c.dd ? `Daily Double${c.dd.wager ? " · " + money(c.dd.wager) : ""}` : money(q.points)}</span></div>

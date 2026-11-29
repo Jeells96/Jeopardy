@@ -409,6 +409,19 @@ input, textarea, select { font-family: var(--ui); }
 .over.awarded .over-title { font-size: clamp(36px, 5vw, 96px); }
 .over.awarded .os { padding: 1.2vh 2.4vw; }
 .over.awarded .os b { font-size: clamp(28px, 3.4vw, 64px); }
+/* A full house of awards still has to fit on the telly: everything shrinks a step. */
+.awards.many { gap: 0.7vw; }
+.awards.many .award { min-width: 9vw; max-width: 14vw; padding: calc(0.8vh + 6px) 0.8vw 0.8vh; }
+.awards.many .aw-ico { font-size: clamp(14px, 2vw, 34px); }
+.awards.many .aw-name { font-size: clamp(11px, 1.3vw, 24px); }
+.awards.many .aw-detail { font-size: clamp(9px, 0.85vw, 15px); }
+.awards.many .aw-title { font-size: clamp(8px, 0.8vw, 14px); }
+.awards.many .aw-prize { font-size: 11px; padding: 1px 7px; }
+.over.awarded:has(.awards.many) .over-title { font-size: clamp(24px, 4vw, 76px); }
+.over.awarded:has(.awards.many) .over-kicker { font-size: clamp(14px, 1.5vw, 24px); }
+.over.awarded:has(.awards.many) .os { padding: 0.8vh 2vw; }
+.over.awarded:has(.awards.many) .os b { font-size: clamp(18px, 2.8vw, 52px); }
+.over.awarded:has(.awards.many) .os span { font-size: clamp(14px, 1.9vw, 32px); }
 @media (prefers-reduced-motion: reduce) { .award { animation: none; opacity: 1; } }
 .confetti { position: absolute; inset: 0; pointer-events: none; }
 .confetti i { position: absolute; top: -6%; border-radius: 2px; animation: confetti 3.2s linear infinite; opacity: 0.9; }
@@ -506,6 +519,17 @@ input, textarea, select { font-family: var(--ui); }
 .import-msg { font-size: 14px; color: var(--gold); min-height: 1em; margin-top: 6px; }
 .howto { margin: 0 0 10px; padding-left: 1.2em; line-height: 2; }
 .prow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+.prow:has(.bzpick) { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+.btn.bzpick { filter: grayscale(1); opacity: 0.5; }
+.btn.bzpick.on { filter: none; opacity: 1; background: rgba(255, 207, 64, 0.2); border-color: var(--gold); }
+/* how the teams are made up */
+.modelist { display: grid; gap: 6px; margin-bottom: 10px; }
+.moderow { display: flex; gap: 10px; align-items: flex-start; padding: 9px 11px; border-radius: 12px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); cursor: pointer; }
+.moderow.on { border-color: var(--gold); background: rgba(255, 207, 64, 0.12); }
+.moderow input { width: 20px; height: 20px; flex: none; accent-color: var(--gold); }
+.moderow span { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.moderow small { color: var(--muted); line-height: 1.35; }
+.ph-note.big { font-size: 19px; padding: 18px 14px; }
 /* couples: 1a / 1b */
 .pairf { display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: text; }
 .pairf input { width: 48px; text-align: center; padding: 7px 2px; }
@@ -778,6 +802,15 @@ body[data-view="host"] .toast { bottom: 120px; }
   .over.awarded .os b { font-size: clamp(22px, min(3.4cqw, 7cqh), 66px); }
   .over.awarded .os span { font-size: clamp(16px, min(2.2cqw, 4.6cqh), 40px); }
   .award { padding: calc(1.4cqh + 7px) 1.2cqw 1.4cqh; min-width: 12cqw; max-width: 20cqw; }
+  .awards.many .award { padding: calc(0.8cqh + 6px) 0.8cqw 0.8cqh; min-width: 9cqw; max-width: 14.5cqw; }
+  .awards.many .aw-ico { font-size: clamp(14px, min(2.1cqw, 4.2cqh), 36px); }
+  .awards.many .aw-name { font-size: clamp(11px, min(1.4cqw, 2.9cqh), 26px); }
+  .awards.many .aw-detail { font-size: clamp(9px, min(0.9cqw, 1.9cqh), 16px); }
+  .awards.many .aw-title { font-size: clamp(8px, min(0.85cqw, 1.8cqh), 15px); }
+  .over.awarded:has(.awards.many) .over-title { font-size: clamp(24px, min(4.2cqw, 8cqh), 80px); }
+  .over.awarded:has(.awards.many) .os { padding: 0.9cqh 2cqw; }
+  .over.awarded:has(.awards.many) .os b { font-size: clamp(18px, min(2.8cqw, 5.6cqh), 54px); }
+  .over.awarded:has(.awards.many) .os span { font-size: clamp(14px, min(1.9cqw, 3.9cqh), 34px); }
   .awards-wrap { gap: 1.6cqh; }
   .aw-head { font-size: clamp(14px, min(1.9cqw, 4cqh), 34px); }
   .aw-ico { font-size: clamp(18px, min(3cqw, 6cqh), 54px); }
@@ -1003,6 +1036,56 @@ select option { color: #10142e; background: #fff; }
 .wonby { color: var(--gold); font-weight: 700; }
 .finalans { color: var(--gold); }
 .final-next { font: 700 clamp(14px, 1.7vw, 24px) var(--ui); color: var(--gold); margin-bottom: 6px; }
+/* whose turn it is to pick — unmissable, over the board */
+.pickturn { align-self: center; margin-bottom: 8px; padding: 6px 26px; border-radius: 999px; font: 400 clamp(22px, 3.2vw, 46px)/1.1 var(--display); letter-spacing: 1px;
+  text-shadow: 2px 2px 0 #000; border: 3px solid; animation: pop 0.3s ease-out; }
+.pickturn.team1 { color: #ffd9de; border-color: var(--red); background: rgba(224, 40, 63, 0.3); box-shadow: 0 0 26px rgba(224, 40, 63, 0.45); }
+.pickturn.team2 { color: #d6ffe6; border-color: var(--green); background: rgba(19, 154, 75, 0.3); box-shadow: 0 0 26px rgba(19, 154, 75, 0.45); }
+/* who got in first */
+.buzzed { font: 400 clamp(26px, 4.6vw, 70px)/1 var(--display); letter-spacing: 2px; padding: 4px 28px; border-radius: 999px; border: 4px solid; text-shadow: 2px 2px 0 #000; animation: pop 0.25s ease-out; }
+.buzzed.team1 { color: #fff; border-color: var(--red); background: rgba(224, 40, 63, 0.45); box-shadow: 0 0 40px rgba(224, 40, 63, 0.5); }
+.buzzed.team2 { color: #fff; border-color: var(--green); background: rgba(19, 154, 75, 0.45); box-shadow: 0 0 40px rgba(19, 154, 75, 0.5); }
+.status-sub.bigcd { font: 700 clamp(16px, 2.2vw, 34px) var(--ui); color: var(--gold); }
+.status-sub.bigcd .cd.low { color: #ff8b98; }
+.status-sub.steal.team1 { color: #ffb3bd; } .status-sub.steal.team2 { color: #9af0bf; }
+/* the question clock */
+.qclock { position: absolute; top: 10px; right: 18px; font: 400 clamp(20px, 2.6vw, 40px)/1 var(--display); color: rgba(255, 255, 255, 0.75); letter-spacing: 1px;
+  background: rgba(0, 0, 0, 0.3); border-radius: 999px; padding: 4px 16px; }
+.qclock .cd.low { color: #ff8b98; }
+.qclock.up { color: rgba(255, 255, 255, 0.4); }
+/* whose turn it is to pick — unmissable, over the board */
+.pickturn { align-self: center; margin-bottom: 8px; padding: 6px 26px; border-radius: 999px; font: 400 clamp(22px, 3.2vw, 46px)/1.1 var(--display); letter-spacing: 1px;
+  text-shadow: 2px 2px 0 #000; border: 3px solid; animation: pop 0.3s ease-out; }
+.pickturn.team1 { color: #ffd9de; border-color: var(--red); background: rgba(224, 40, 63, 0.3); box-shadow: 0 0 26px rgba(224, 40, 63, 0.45); }
+.pickturn.team2 { color: #d6ffe6; border-color: var(--green); background: rgba(19, 154, 75, 0.3); box-shadow: 0 0 26px rgba(19, 154, 75, 0.45); }
+/* who got in first */
+.buzzed { font: 400 clamp(26px, 4.6vw, 70px)/1 var(--display); letter-spacing: 2px; padding: 4px 28px; border-radius: 999px; border: 4px solid; text-shadow: 2px 2px 0 #000; animation: pop 0.25s ease-out; }
+.buzzed.team1 { color: #fff; border-color: var(--red); background: rgba(224, 40, 63, 0.45); box-shadow: 0 0 40px rgba(224, 40, 63, 0.5); }
+.buzzed.team2 { color: #fff; border-color: var(--green); background: rgba(19, 154, 75, 0.45); box-shadow: 0 0 40px rgba(19, 154, 75, 0.5); }
+.status-sub.bigcd { font: 700 clamp(16px, 2.2vw, 34px) var(--ui); color: var(--gold); }
+.status-sub.bigcd .cd.low { color: #ff8b98; }
+.status-sub.steal.team1 { color: #ffb3bd; } .status-sub.steal.team2 { color: #9af0bf; }
+/* the question clock */
+.qclock { position: absolute; top: 10px; right: 18px; font: 400 clamp(20px, 2.6vw, 40px)/1 var(--display); color: rgba(255, 255, 255, 0.75); letter-spacing: 1px;
+  background: rgba(0, 0, 0, 0.3); border-radius: 999px; padding: 4px 16px; }
+.qclock .cd.low { color: #ff8b98; }
+.qclock.up { color: rgba(255, 255, 255, 0.4); }
+/* voting on the drawings: numbered, no names */
+.dvote { display: grid; gap: 1vh; place-items: center; }
+.dv-head { font: 700 clamp(14px, 1.8vw, 28px) var(--ui); color: var(--gold); }
+.dv-grid { display: grid; gap: 0.8vh 0.8vw; grid-template-columns: repeat(auto-fit, minmax(5.5vw, 1fr)); width: 92%; max-height: 56vh; }
+.dv-grid.n1, .dv-grid.n2 { grid-template-columns: repeat(2, minmax(0, 18vw)); }
+.dv-grid.n3, .dv-grid.n4 { grid-template-columns: repeat(auto-fit, minmax(10vw, 14vw)); justify-content: center; }
+.dv-grid.n5, .dv-grid.n6 { grid-template-columns: repeat(auto-fit, minmax(8vw, 11vw)); justify-content: center; }
+.dv-cell { position: relative; background: #fff; border-radius: 12px; padding: 4px; aspect-ratio: 1; }
+.dv-n { position: absolute; top: -8px; left: -8px; width: 28px; height: 28px; border-radius: 50%; background: var(--gold); color: #3a2400; font: 800 15px var(--ui); display: grid; place-items: center; z-index: 2; }
+.dv-count { font: 700 clamp(13px, 1.4vw, 22px) var(--ui); color: var(--muted); }
+.dvp-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 10px 0; }
+.dvp { position: relative; background: #fff; border: 3px solid transparent; border-radius: 14px; padding: 4px; aspect-ratio: 1; cursor: pointer; }
+.dvp.on { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(255, 207, 64, 0.35); }
+.dvp.own { opacity: 0.45; }
+.dvp-n { position: absolute; top: -8px; left: -8px; min-width: 26px; height: 26px; padding: 0 7px; border-radius: 999px; background: var(--gold); color: #3a2400; font: 800 13px var(--ui); display: grid; place-items: center; z-index: 2; }
+.dvp-tick { position: absolute; right: -6px; bottom: -6px; width: 28px; height: 28px; border-radius: 50%; background: var(--green); color: #fff; font: 800 16px var(--ui); display: grid; place-items: center; }
 .allgo { display: grid; gap: 6px; place-items: center; margin-top: 10px; }
 .allgo-big { font: 400 clamp(34px, 6vw, 86px)/1 var(--display); letter-spacing: 1px; color: var(--gold); text-shadow: 3px 3px 0 #000; }
 .allgo-sub { font: 700 clamp(14px, 1.8vw, 26px) var(--ui); color: #dfe4ff; }

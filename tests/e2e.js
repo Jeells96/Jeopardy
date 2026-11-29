@@ -47,7 +47,19 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
     await page.fill("#gate-code", "2325");
     await page.press("#gate-code", "Enter");
   }
-  const key = async (page, k) => { await page.keyboard.press(k); await sleep(120); };
+  // Everything is a tap now: the old keyboard shortcuts map onto the dock's buttons.
+  const BTN = { Space: ".btn.primary", "1": ".btn.t1", "2": ".btn.t2", t: 'button:has-text("Tie")', T: 'button:has-text("Tie")',
+    c: ".btn.good", C: ".btn.good", w: ".btn.bad", W: ".btn.bad", s: 'button:has-text("Skip")', S: 'button:has-text("Skip")',
+    n: 'button:has-text("Nobody")', N: 'button:has-text("Nobody")', p: 'button:has-text("Pause")', P: 'button:has-text("Pause")',
+    r: 'button:has-text("Show answer")', R: 'button:has-text("Show answer")', b: ".btn.oops", B: ".btn.oops", h: ".btn.fifty", H: ".btn.fifty",
+    k: 'button:has-text("the timer")', K: 'button:has-text("the timer")' };
+  const key = async (page, k) => {
+    if (k === "Escape") { await page.keyboard.press("Escape"); await sleep(120); return; }
+    const sel = BTN[k];
+    if (!sel) { await page.keyboard.press(k); await sleep(120); return; }
+    await page.locator(`.r-buttons ${sel}, .dock-buttons ${sel}`).first().click();
+    await sleep(160);
+  };
   const clickText = (page, sel, text) => page.locator(sel, { hasText: text }).first().click();
 
   // ---------------- setup ----------------
@@ -98,6 +110,8 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
 
   // ---------------- start ----------------
   console.log("Round 1");
+  // these four aren't couples
+  await host.evaluate(async () => { const D = await import("/js/data.js"); await D.act("setSettings", { patch: { pairUp: false } }); });
   await host.click('[data-action="first-pick"][data-v="team1"]');
   await key(host, "Space");
   await until(board, () => document.querySelectorAll(".jcell .val").length === 30);
@@ -243,21 +257,10 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   await until(P.Amy, () => !!document.querySelector(".buzz.live"));
   await P.Amy.dispatchEvent('[data-action="buzz"]', "pointerdown");
   await until(board, () => window.__G.S.clue.stage === "answering");
-  await until(P.Amy, () => document.activeElement && document.activeElement.id === "typed-answer");
-  ok(true, "winning the buzz opens a text box, ready to type");
-  ok(!(await P.Amy.$('[data-action="enable-mic"]')), "no microphone button");
-  await P.Amy.fill("#typed-answer", "Jingle Bells");
-  await P.Amy.press("#typed-answer", "Enter");
-  await until(remote, () => document.querySelector(".secret")?.textContent.includes("Jingle Bells"));
-  ok(true, "typed answer shows up for the host");
-  await until(board, () => document.querySelector(".stage")?.textContent.includes("Jingle Bells"));
-  ok(true, "typed answer shows on the board");
-  await until(board, () => !!window.__G.S.clue.submitted);
-  ok(true, "submitting stops the answer clock");
-  await until(host, () => document.querySelector(".r-status")?.textContent.includes("Answer in"));
-  ok(true, "host sees 'Answer in — your call'");
-  await sleep(6500);
-  ok(!(await state(board)).clue.timeUp, "the clock doesn't run out after the answer is in");
+  await until(P.Amy, () => document.body.innerText.includes("You're up"));
+  ok((await P.Amy.textContent(".youup")).includes("Say it out loud"), "winning the buzz says to answer out loud — nothing to type");
+  ok(!(await P.Amy.$("#typed-answer")) && !(await P.Amy.$('[data-action="enable-mic"]')), "no text box and no microphone");
+  ok((await host.textContent(".r-status")).includes("your call"), "the host judges what he hears");
   await key(host, "s"); // skip (no penalty) → rebound to team 2
   await until(board, () => window.__G.S.clue.stage === "open");
   ok((await state(board)).scores.team1 === base.team1, "skip has no penalty");
@@ -278,7 +281,7 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
 
   // ---------------- undo + manual score ----------------
   const s0 = await state(board);
-  await key(host, "u");
+  await host.click('.hbtn[data-p*="undo"], .r-tools [data-action="act"][data-p*="undo"]');
   await until(board, (n) => window.__G.S.history.length === n - 1, s0.history.length);
   ok(true, "U undoes the last score change");
   const t1before = (await state(board)).scores.team1;

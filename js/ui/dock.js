@@ -150,20 +150,19 @@ export function hostSteps(G, { privateView = false } = {}) {
         : late
         ? `<span class="timeup">⏰ Time's up — your call.</span>`
         : `<span class="pill-cd"><span class="cd" data-deadline="${L.at + E.answerMs(c, set)}" data-format="s"></span></span>`;
-      const heard = G.spoken && G.spoken.key === key && G.spoken.text ? `<div class="heard-line">✍️ “${esc(G.spoken.text)}”</div>` : "";
       const isMcq = q && q.type === "mcq";
       const fastest = !c.dd && c.order && c.order.length ? `<div class="muted fastest">⚡ ${c.order.slice(0, 3).map((o) => `${esc(o.name)} ${(o.ms / 1000).toFixed(2)}s`).join(" · ")}</div>` : "";
       // Out of time: the bell has rung but nothing is decided — Jaren can let a late
       // answer stand, or rule they missed it (and nothing buzzes a second time).
       if (late) {
-        status = `<b>Late answer ⏰</b> — ${who} ran out of time. <b>Your call:</b> let it stand or take the points.${fastest}${heard}`;
+        status = `<b>Late answer ⏰</b> — ${who} ran out of time. <b>Your call:</b> let it stand or take the points.${fastest}`;
         btn(`✓ Allow it +${money(value)}`, "act", act("judge", { result: "correct" }), "good", "C");
         btn(`✗ Too late −${money(value)}`, "act", act("judge", { result: "wrong" }), "bad", "W");
         btn("Let them off (no points either way)", "act", act("judge", { result: "skip" }), "ghost", "S");
         oops();
         return { status, panel, buttons: B };
       }
-      status = `${who} ${c.dd ? verb(tn(G, L.team), "is", "are") : "is"} answering ${clock}${fastest}${isMcq ? `<div class="muted">They choose on ${c.dd ? "their team's phones" : "their phone"} — scored automatically.</div>` : ""}${heard}`;
+      status = `${who} ${c.dd ? verb(tn(G, L.team), "is", "are") : "is"} answering ${clock}${fastest}${isMcq ? `<div class="muted">They choose on ${c.dd ? "their team's phones" : "their phone"} — scored automatically.</div>` : `<div class="muted">They say it out loud — your call.</div>`}`;
       if (isMcq) {
         fifty();
         btn("✗ Mark wrong", "act", act("judge", { result: "wrong" }), "bad", "W");
@@ -321,9 +320,7 @@ function finalWagerPanel(G, privateView) {
 }
 
 // Render the buttons. `data-p` carries the params as JSON.
-export function renderButtons(buttons, { showKeys = true } = {}) {
-  return buttons.map((b) => {
-    const k = showKeys && b.key ? `<kbd>${b.key === "Space" ? "Space" : b.key}</kbd>` : "";
-    return `<button class="btn ${b.kind}" data-action="${b.action}" data-p="${esc(JSON.stringify(b.params || {}))}">${b.label}${k}</button>`;
-  }).join("");
+export function renderButtons(buttons) {
+  // Everything is a tap — no keyboard shortcuts to remember.
+  return buttons.map((b) => `<button class="btn ${b.kind}" data-action="${b.action}" data-p="${esc(JSON.stringify(b.params || {}))}">${b.label}</button>`).join("");
 }

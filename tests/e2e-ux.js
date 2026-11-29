@@ -101,6 +101,7 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   // ---- the board on the phones ----
   console.log("Jeopardy");
   await act(host, "setSettings", { patch: { answerSeconds: 20 } });
+  await act(host, "setSettings", { patch: { pairUp: false } }); // this lot aren't couples
   await act(host, "startGame", { control: "team1" });
   await until(P.Ann, () => !!document.querySelector(".ph-board .r-grid"));
   ok((await P.Ann.textContent(".ph-board")).includes("5 questions"), "phones show what's left on the board while a team picks");
@@ -233,7 +234,7 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   // ---- the host picks which awards he's giving, and which come with a scratch-it ----
   console.log("Awards");
   await host.click('[data-action="drawer"]');
-  await until(host, () => document.querySelectorAll(".awlist .awrow").length === 7);
+  await until(host, () => document.querySelectorAll(".awlist .awrow").length === 8);
   ok(true, "Settings lists every award with its own tick box");
   await host.uncheck('input[data-change="award-on"][data-id="art"]');
   await until(host, () => (window.__G.S.settings.awardsOff || []).includes("art"));
@@ -265,6 +266,19 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   await shot(board, "u09-board-awards");
   const fits = await board.evaluate(() => { const m = document.querySelector(".stage-main").getBoundingClientRect(); return [...document.querySelectorAll(".award, .aw-head, .over-title, .os")].every((el) => { const r = el.getBoundingClientRect(); return r.top >= m.top - 1 && r.bottom <= m.bottom + 1; }); });
   ok(fits, "winner, scores and awards all fit on the board");
+  // worst case: all 8 awards, long names — the screen the host photographed was cut off
+  const fits8 = await board.evaluate(() => {
+    const box = document.querySelector(".awards");
+    const one = box.querySelector(".award");
+    box.classList.add("many");
+    const names = ["Elizabeth Eells", "Christopher Bell", "Jonathan Frost", "Samantha Kringle", "Bartholomew Snow", "Margaret Holly", "Nathaniel Pine", "Alexandra Winters"];
+    while (box.children.length < 8) box.appendChild(one.cloneNode(true));
+    [...box.children].forEach((el, i) => { el.style.animation = "none"; el.style.opacity = "1"; el.querySelector(".aw-name").textContent = names[i]; });
+    const m = document.querySelector(".stage-main").getBoundingClientRect();
+    return [...document.querySelectorAll(".award, .aw-head, .over-title, .os")].every((el) => { const r = el.getBoundingClientRect(); return r.top >= m.top - 1 && r.bottom <= m.bottom + 1; });
+  });
+  ok(fits8, "all 8 awards with long names still fit — nothing runs off the bottom");
+  await shot(board, "u09b-board-awards-all-8");
   ok(!awardsTxt.includes("Sketch Artist"), "an award the host switched off isn't given");
   ok((await board.$$(".award .aw-prize")).length === 3, "every award he ticked says so on the board");
   const dupe = await board.evaluate(() => {

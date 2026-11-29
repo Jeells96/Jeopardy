@@ -254,8 +254,29 @@ function bind(canvas) {
   const end = () => { cur = null; };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
+  // Some phones never send pointer events to a canvas (older Safari, a few Androids):
+  // the same drawing works off plain touch events as a fallback.
+  const touch = (e) => e.touches && e.touches[0];
+  canvas.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    if (pad.locked || cur) return;
+    const t = touch(e); if (!t) return;
+    cur = [at(t)];
+    pad.strokes.push(cur);
+    paint(canvas, key);
+  }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    if (pad.locked) { cur = null; return; }
+    const t = touch(e); if (!t || !cur) return;
+    const p = at(t), last = cur[cur.length - 1];
+    if (Math.hypot(p[0] - last[0], p[1] - last[1]) < 4) return;
+    cur.push(p);
+    if (pad.strokes.reduce((n, st) => n + st.length, 0) > 4000) { cur = null; return; }
+    paint(canvas, key);
+  }, { passive: false });
   // No scrolling, zooming or long-press menus while drawing (the phone is on someone's head).
-  for (const ev of ["touchstart", "touchmove", "touchend", "gesturestart"]) canvas.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+  for (const ev of ["touchend", "touchcancel", "gesturestart"]) canvas.addEventListener(ev, (e) => { e.preventDefault(); cur = null; }, { passive: false });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas._bound = true;
   paint(canvas, key);

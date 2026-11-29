@@ -140,7 +140,8 @@ export async function joinGame(name, team) {
   const id = deviceId();
   setLocalIdentity(name, team);
   // merge: rejoining keeps whatever the host set up for them (their couple number).
-  await setDoc(doc(playersCol, id), { name, team, deviceId: id, joinedAt: serverNow() }, { merge: true });
+  // role = how they signed up (husband / wife); team can be shuffled away from it later.
+  await setDoc(doc(playersCol, id), { name, team, role: team, deviceId: id, joinedAt: serverNow() }, { merge: true });
 }
 // On load: is this phone still in the game? If the host deleted its name (or started over),
 // the phone is released and must enter a name again. Returns true if still registered.
@@ -155,9 +156,13 @@ export async function registerSelf() {
 // A player without a phone, added by the host (they can still be drawn for mini games).
 export async function addPlayer(name, team) {
   const ref = doc(playersCol);
-  await setDoc(ref, { name, team, deviceId: ref.id, joinedAt: serverNow(), manual: true });
+  await setDoc(ref, { name, team, role: team, deviceId: ref.id, joinedAt: serverNow(), manual: true });
 }
 export const updatePlayer = (id, patch) => updateDoc(doc(playersCol, id), patch);
+// Draw the teams (Settings → Players): writes each player's team in one go.
+export async function setTeams(plan) {
+  await commitInChunks((plan || []).map((p) => (b) => b.update(doc(playersCol, p.id), { team: p.team, role: p.role || p.team })));
+}
 export const removePlayer = (id) => deleteDoc(doc(playersCol, id));
 export async function clearPlayers() {
   const snap = await getDocs(playersCol);
@@ -218,15 +223,23 @@ export async function saveDrawing(docId, data) {
 }
 // Host screens: the drawings sent for a round, as they come in. Each phone saves its own
 // document — nothing touches the game document, so 30 phones sending at once never clash.
+// Drawings and votes for a round: each in its own document, so thirty phones writing at
+// the same moment never queue up behind each other.
 export function subscribeDrawSubs(roundId, cb, err) {
   return onSnapshot(query(collection(db, "state"), where("matchId", "==", roundId)), (snap) => {
     const sent = {};
+    const votes = {};
     for (const d of snap.docs) {
       const v = d.data();
       if (v.kind === "drawsub" && v.pid) { sent[v.pid] = true; drawCache.set(d.id, v); }
+      if (v.kind === "drawvote" && v.pid && v.pick) votes[v.pid] = v.pick;
     }
-    cb(sent);
+    cb({ sent, votes });
   }, err);
+}
+export const voteDocId = (roundId, pid) => `drawvote-${roundId}-${pid}`;
+export async function saveDrawVote(roundId, pid, pick) {
+  await setDoc(doc(db, "state", voteDocId(roundId, pid)), { kind: "drawvote", matchId: roundId, pid, pick, at: Date.now() });
 }
 export async function loadDrawing(docId, fresh = false) {
   if (!fresh && drawCache.has(docId)) return drawCache.get(docId);

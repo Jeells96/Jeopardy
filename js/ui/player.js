@@ -19,24 +19,6 @@ export function renderPlayer(G) {
   </div>`;
 }
 
-// Box the answering player types into (opens as soon as they win the buzz).
-function answerBox(G, key, label, c) {
-  const sent = G.spoken && G.spoken.key === key ? G.spoken : null;
-  if (c && c.timeUp === key) {
-    // Out of time: no more typing. Whatever was sent before the bell is what Jaren judges,
-    // and the line under this says he's deciding.
-    return sent && sent.text
-      ? `<div class="typebox closed" data-key="tb-${esc(key)}-up"><div class="locked-note">Sent in time: “${esc(sent.text)}”</div></div>`
-      : "";
-  }
-  return `<div class="typebox" data-key="tb-${esc(key)}">
-    <label class="lbl" for="typed-answer">${label}</label>
-    <textarea id="typed-answer" class="answer-input" rows="2" maxlength="200" placeholder="Type your answer…" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" data-sticky></textarea>
-    <button class="btn primary big" data-action="typed-submit">Submit answer</button>
-    ${sent && sent.text ? `<div class="locked-note">✓ Sent: “${esc(sent.text)}”${sent.name && sent.deviceId !== G.deviceId ? ` <small>by ${esc(sent.name)}</small>` : ""} <small>— you can change it until Jaren decides</small></div>` : ""}
-  </div>`;
-}
-
 function card(emoji, title, text = "", extra = "") {
   return `<div class="ph-card hero">${emoji ? `<div class="big-emoji">${emoji}</div>` : ""}<h2>${title}</h2>${text ? `<p>${text}</p>` : ""}${extra}</div>`;
 }
@@ -206,6 +188,10 @@ function clueBody(G) {
     // Not open yet (it opens at the same instant on every phone): pressing now is too soon.
     if (G.now() < c.openedAt) return `${clueBox(G, c, q)}<button class="buzz wait" data-action="buzz" aria-label="Buzzer not open yet"><span>WAIT…</span><small>Get ready</small></button>`;
     const until = E.buzzDeadline(c, S.settings);
+    if (!E.canBuzz(S, { id: G.deviceId, team: me.team })) {
+      const holder = G.P.find((p) => p.id === E.buzzerFor(S, me.team));
+      return `${c.blocked.length ? missedNote(G, c, q) : ""}${clueBox(G, c, q)}<div class="ph-note big">🔔 ${holder ? `<b>${esc(holder.name)}</b> has your team's buzzer` : "Your team hasn't been given a buzzer yet"}</div>${until ? timer(until, until - c.openedAt) : ""}`;
+    }
     return `${c.blocked.length ? missedNote(G, c, q) : ""}${clueBox(G, c, q)}<button class="buzz live" data-action="buzz" aria-label="Buzz in"><span>BUZZ!</span>${c.blocked.length ? "<small>Steal it!</small>" : ""}</button>${until ? timer(until, until - c.openedAt) : ""}`;
   }
   if (c.stage === "paused") return `${c.blocked.length ? missedNote(G, c, q) : ""}${clueBox(G, c, q)}<div class="ph-note">Buzzers paused…</div>`;
@@ -218,13 +204,13 @@ function clueBody(G) {
       if (me.team === c.dd.team) {
         return q.type === "mcq"
           ? `${clueBox(G, c, q, { options: false })}<div class="youup">⭐ Your team's Daily Double — pick together!</div>${choices(G, c, q)}${clock}`
-          : `<div class="youup">⭐ Your team's Daily Double!</div>${answerBox(G, key, "Your team's answer", c)}${clock}${clueBox(G, c, q)}`;
+          : `<div class="youup">⭐ Your team's Daily Double!<small>Talk it over and tell Jaren</small></div>${clock}${clueBox(G, c, q)}`;
       }
       return `${clueBox(G, c, q)}<div class="ph-note">${esc(tn(G, c.dd.team))} ${verb(tn(G, c.dd.team), "is", "are")} answering their Daily Double (${money(c.dd.wager)}).</div>${clock}`;
     }
     if (L.deviceId === G.deviceId) {
       if (q.type === "mcq") return `<div class="youup big">🎉 You're up! Tap your answer</div>${clueBox(G, c, q, { options: false })}${choices(G, c, q)}${clock}`;
-      return `<div class="youup big">🎉 You're up!</div>${answerBox(G, key, "Your answer", c)}${clock}${clueBox(G, c, q)}`;
+      return `<div class="youup big">🎉 You're up!<small>Say it out loud — Jaren is listening</small></div>${clock}${clueBox(G, c, q)}`;
     }
     const mine = L.team === me.team;
     const pun = c.pun || {};

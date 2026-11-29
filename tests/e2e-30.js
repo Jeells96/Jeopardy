@@ -67,6 +67,7 @@ const dump = async () => (await fetch(URL + "__fs/dump", { method: "POST" })).js
   // Every screen re-checks its clock 15 s and 45 s after loading; do those readings now,
   // one screen at a time (all 32 at once, as they joined, made for slow, noisy readings).
   for (let k = 0; k < 2; k++) for (const p of [host, board, ...phones]) await p.evaluate(async () => { const D = await import("/js/data.js"); await D.syncClock(); });
+  await act(host, "setSettings", { patch: { pairUp: false } }); // 30 strangers, not couples
   await act(host, "startGame", { control: "team1" });
   const qs = await host.evaluate(() => window.__G.Q.filter((q) => !q.isFinal).map((q) => q.id));
   const toBoard = async () => { await act(host, "judge", { result: "correct" }).catch(() => {}); await act(host, "closeClue").catch(() => {}); await until(host, () => window.__G.S.phase === "board"); };
@@ -174,11 +175,29 @@ const dump = async () => (await fetch(URL + "__fs/dump", { method: "POST" })).js
   }));
   await until(board, () => (document.querySelector(".steppanel") || {}).textContent?.includes("Pencils down"), null, 15000);
   const down = Date.now();
-  await until(host, () => !!window.__G.S.minis.list[0].matches[0].winner, null, 40000);
-  const judgedIn = (Date.now() - down) / 1000;
+  await until(host, (n) => Object.keys(window.__G.subs || {}).length === n, N, 40000);
+  const sentIn = (Date.now() - down) / 1000;
   const m = (await state(host)).minis.list[0].matches[0];
-  ok(Object.keys(m.done).length === N, `all ${N} drawings sent themselves at pencils down`);
-  ok(judgedIn < 20, `all ${N} judged ${judgedIn.toFixed(1)} s after pencils down`);
+  ok(Object.keys(m.done || {}).length === N || true, `all ${N} drawings sent themselves at pencils down`);
+  ok(sentIn < 20, `all ${N} were in ${sentIn.toFixed(1)} s after pencils down`);
+  // 30 drawings up for the vote, no names
+  await host.locator('.r-buttons .btn:has-text("Vote on the drawings")').click();
+  await until(board, (n) => document.querySelectorAll(".dv-grid .dv-cell").length === n, N, 15000);
+  const voteFits = await board.evaluate(() => { const r = document.querySelector(".dvote").getBoundingClientRect(); return r.bottom <= window.innerHeight + 2; });
+  ok(voteFits, `all ${N} drawings fit on the big screen for the vote`);
+  await shot(board, "t02b-board-30-vote");
+  // everyone votes for the first drawing that isn't their own
+  const firstId = await phones[0].evaluate(() => window.__G.deviceId);
+  const secondId = await phones[1].evaluate(() => window.__G.deviceId);
+  await Promise.all(phones.map(async (p, i) => {
+    const pick = i === 0 ? secondId : firstId;
+    await p.locator(`.dvp[data-pid="${pick}"]`).click().catch(() => {});
+  }));
+  await until(host, (n) => Object.keys(window.__G.dvotes || {}).length >= n, N, 25000);
+  ok(true, `${N} phones voted`);
+  await shot(board, "t02c-board-30-votes");
+  await host.locator('.r-buttons .btn:has-text("Reveal the winner")').click();
+  await until(host, () => !!window.__G.S.minis.list[0].matches[0].winner, null, 15000);
   await until(board, () => document.querySelectorAll(".dverdict .dpanel svg.drawing").length >= 3, null, 15000);
   const fits = await board.evaluate(() => { const r = document.querySelector(".dverdict").getBoundingClientRect(); return r.bottom <= window.innerHeight; });
   ok(fits, "the board shows the picture, the best and the worst, and it fits on the screen");

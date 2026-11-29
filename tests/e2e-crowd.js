@@ -92,6 +92,7 @@ const NAMES = ["Grandma Jo", "Uncle Bartholomew", "Aunt Marguerite-Rose", "Cousi
     await D.act("miniAdd", { game: { name: "Present Stack", type: "best", unit: "boxes" } });
   });
   const [g1, g2] = await host.evaluate(() => window.__G.S.minis.list.map((g) => g.id));
+  await act(host, "setSettings", { patch: { pairUp: false } }); // a party of 34, nobody paired up
   await act(host, "minisStart");
   await act(host, "miniPlay", { id: g1 });
   await act(host, "miniNext", { id: g1 });

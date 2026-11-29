@@ -137,7 +137,7 @@ async function hold(page, sel) {
   await host.evaluate(async (id) => { const D = await import("/js/data.js"); await D.act("miniPlay", { id }); }, id);
   await until(host, () => (document.querySelector(".r-buttons") || {}).textContent?.includes("Everyone draw"));
   ok(!(await host.$(".tablectl")) && !(await host.textContent(".remote")).includes("📍"), "no tables in blind drawing — everyone stays where they're sitting");
-  await host.keyboard.press("Space");
+  await host.locator(".r-buttons .btn.primary, .dock-buttons .btn.primary").first().click();
   await until(host, () => window.__G.S.minis.list[0].matches.length === 1);
   let rd = await host.evaluate(() => window.__G.S.minis.list[0].matches[0]);
   ok(rd.drawers.map((d) => d.name.split(" ")[0]).join() === "Jake,Emma,Kim", "everyone with a phone draws at once (Grandpa has no phone)");
@@ -164,14 +164,14 @@ async function hold(page, sel) {
   await until(P.Jake, () => !document.querySelector(".drawfull") && !document.documentElement.classList.contains("padlock"));
   ok(true, "↶ Undo round: back to before the round (the phones close the pad and can scroll again)");
   await until(host, () => (document.querySelector(".r-buttons") || {}).textContent?.includes("Everyone draw"));
-  await host.keyboard.press("Space");
+  await host.locator(".r-buttons .btn.primary, .dock-buttons .btn.primary").first().click();
   await until(host, () => window.__G.S.minis.list[0].matches.length === 1);
   ok((await host.evaluate(() => window.__G.S.minis.list[0].matches[0].pic)) === own, "…and the same picture comes up again");
   await until(host, () => !!document.querySelector(".describe svg.drawing.host polyline"), null, 5000);
   ok(true, "for your own picture, you see it privately to describe");
 
   await until(host, () => (document.querySelector(".r-buttons") || {}).textContent?.includes("Start drawing"));
-  await host.keyboard.press("Space");
+  await host.locator(".r-buttons .btn.primary, .dock-buttons .btn.primary").first().click();
   await until(board, () => (document.querySelector(".steppanel") || {}).textContent?.includes("Starting in"));
   ok(true, "a short countdown before step 1");
   await until(board, () => (document.querySelector(".steppanel") || {}).textContent?.includes("Step 1 of 2"), null, 6000);
@@ -202,16 +202,38 @@ async function hold(page, sel) {
   await until(P.Kim, () => document.querySelectorAll(".mysub svg.drawing polyline").length >= 1, null, 8000);
   ok((await P.Kim.textContent(".mysub")).includes("Your drawing"), "once it locks, each phone shows the drawing it sent");
   await shot(P.Kim, "d02d-phone-sent");
-  await until(host, () => !!window.__G.S.minis.list[0].matches[0].winner, null, 15000);
-  ok(true, "every phone sends its drawing by itself at pencils down — nobody has to press anything — and the website judges");
+  await until(host, () => Object.keys(window.__G.subs || {}).length === 3, null, 15000);
+  ok(true, "every phone sends its drawing by itself at pencils down — nobody has to press anything");
+
+  // ---- the room votes, with the names hidden ----
+  await host.locator('.r-buttons .btn:has-text("Vote on the drawings")').click();
+  await until(board, () => !!document.querySelector(".dvote"));
+  ok((await board.textContent(".dv-head")).includes("no names"), "the drawings go up on the big screen with no names");
+  ok((await board.$$(".dv-grid .dv-cell")).length === 3, "…all three of them, numbered");
+  await shot(board, "d03a-board-vote");
+  await until(P.Kim, () => document.querySelectorAll(".dvp-grid .dvp").length === 3);
+  ok(await P.Kim.$eval('.dvp.own', (e) => e.disabled), "you can't vote for your own");
+  await shot(P.Kim, "d03a2-phone-vote");
+  // everyone votes for Jake's (the first drawing that isn't their own)
+  const jakeId = await P.Jake.evaluate(() => window.__G.deviceId);
+  for (const who of ["Kim", "Emma"]) {
+    await P[who].click(`.dvp[data-pid="${jakeId}"]`);
+    await until(P[who], () => !!document.querySelector(".dvp.on"));
+  }
+  const kimId = await P.Kim.evaluate(() => window.__G.deviceId);
+  await P.Jake.click(`.dvp[data-pid="${kimId}"]`);
+  await until(host, () => Object.keys(window.__G.dvotes || {}).length === 3);
+  ok((await host.textContent(".r-status")).includes("3"), "the host sees the votes come in");
+  await host.locator('.r-buttons .btn:has-text("Reveal the winner")').click();
+  await until(host, () => !!window.__G.S.minis.list[0].matches[0].winner, null, 8000);
   await until(P.Jake, () => !document.querySelector(".drawfull") && !document.documentElement.classList.contains("padlock"));
   const done = await host.evaluate(() => window.__G.S.minis.list[0].matches[0]);
   const ranked = await host.evaluate(async () => { const E = await import("/js/engine.js"); return E.drawRanking(window.__G.S.minis.list[0].matches[0]); });
-  ok(done.winner === "team1" && ranked[0].name.startsWith("Jake"), `the best drawing wins it for their team (shape, not placement): ${ranked.map((d) => `${d.name} ${d.score}%`).join(", ")}`);
-  ok(ranked[2].name.startsWith("Emma"), "the scribble comes last");
+  ok(done.winner === "team1" && ranked[0].name.startsWith("Jake"), `the most votes wins it for their team: ${ranked.map((d) => `${d.name} ${d.score}`).join(", ")}`);
+  ok(ranked[2].name.startsWith("Emma"), "no votes = last");
   await until(board, () => document.querySelectorAll(".dverdict .dpanel svg.drawing polyline").length >= 3, null, 8000);
   const labels = await board.$$eval(".dverdict .dpanel", (els) => els.map((e) => e.querySelector(".dp-label").textContent + "|" + e.querySelector(".dp-name").textContent));
-  ok(labels.length === 3 && labels[0].startsWith("The picture") && labels[1].includes("Winner") && labels[1].includes("Jake") && labels[2].includes("Last place") && labels[2].includes("Emma"), "board shows the picture, the winner and last place side by side");
+  ok(labels.length === 3 && labels[0].startsWith("The picture") && labels[1].includes("Winner") && labels[1].includes("Jake") && labels[2].includes("Last place"), "board shows the picture, the winner and last place side by side — names on at last");
   ok(!(await board.$(".dall")) && (await board.textContent(".dverdict")).includes("on your phone"), "the big screen keeps to the best and the worst (everyone's drawing is on the phones)");
   await sleep(500);
   await shot(board, "d03-board-verdict");
@@ -219,7 +241,7 @@ async function hold(page, sel) {
   await until(P.Kim, () => document.body.textContent.includes("You came 2nd of 3") && !!document.querySelector(".mysub svg.drawing polyline"));
   await until(P.Emma, () => document.body.textContent.includes("You came 3rd of 3"));
   ok(true, "every phone says how they did");
-  ok((await P.Kim.textContent(".dbrowse .mysub small")).startsWith("Your drawing — 5") || (await P.Kim.textContent(".dbrowse .mysub small")).startsWith("Your drawing"), "each phone shows its own drawing first");
+  ok((await P.Kim.textContent(".dbrowse .mysub small")).startsWith("Your drawing"), "each phone shows its own drawing first");
   ok((await P.Kim.$$eval(".dlb-row .dlb-name", (els) => els.map((e) => e.textContent.replace(" (you)", "").split(" ")[0]))).join("|") === "Jake|Kim|Emma", "…with the full leaderboard, best first");
   await P.Kim.click('.dlb-row:has-text("Jake")');
   await until(P.Kim, () => document.querySelector(".dbrowse .mysub small")?.textContent.startsWith("Jake Pine's drawing"));
@@ -238,7 +260,7 @@ async function hold(page, sel) {
   await until(host, () => window.__G.S.minis.list[0].matches.length === 2);
   ok((await host.evaluate(() => window.__G.S.minis.list[0].matches[1].pic)) === "builtin:snowman", "the next round uses the next picture");
   await until(host, () => (document.querySelector(".r-buttons") || {}).textContent?.includes("Start drawing"), null, 5000);
-  await host.keyboard.press("Space");
+  await host.locator(".r-buttons .btn.primary, .dock-buttons .btn.primary").first().click();
   await until(board, () => (document.querySelector(".steppanel") || {}).textContent?.includes("Step 1 of 10"), null, 6000);
   ok((await board.textContent(".steppanel")).includes("big circle for the bottom"), "step 1 is shown on the big screen");
   ok((await board.$$(".steppanel svg.example polyline.now")).length === 1 && (await board.$$(".steppanel svg.example polyline.done")).length === 0, "with an example of what to draw (the new step in red)");
@@ -268,7 +290,7 @@ async function hold(page, sel) {
   await until(board, () => !!document.querySelector(".mhub"));
   ok(true, "the board goes back to the list of mini games");
   await until(host, () => (document.querySelector(".r-buttons") || {}).textContent?.includes("Play “Blind Drawing”"));
-  await host.keyboard.press("Space");
+  await host.locator(".r-buttons .btn.primary, .dock-buttons .btn.primary").first().click();
   await until(host, () => window.__G.S.minis.current);
   await until(host, () => (document.querySelector(".r-buttons") || {}).textContent?.includes("Undo start"));
   await clickBtn("Undo start");

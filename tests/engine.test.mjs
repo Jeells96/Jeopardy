@@ -489,6 +489,7 @@ console.log("engine tests");
   const gid = g.state.minis.list[0].id;
   const players = [{ id: "p1", name: "Ann", team: "team1" }, { id: "p2", name: "Bob", team: "team2" }, { id: "p3", name: "Cy", team: "team1" }];
   const run2 = (st, name, params = {}) => { const ch = E.ACTIONS[name](st.state, params, { now: (T += 50), questions: st.qs, players, rand: () => 0.1 }); return ch && !ch.error ? apply(st.state, st.qs, ch) : st; };
+  g = run2(g, "setSettings", { patch: { pairUp: false } }); // this lot aren't couples
   g = run2(g, "minisStart");
   g = run2(g, "miniPlay", { id: gid });
   g = run2(g, "miniNext", { id: gid });
@@ -600,17 +601,22 @@ console.log("engine tests");
   const gid = st.state.minis.list[0].id;
   go("miniPlay", { id: gid });
   const couples = new Set();
+  let rounds = 0;
   for (let i = 0; i < 6; i++) {
+    if (st.state.minis.list[0].status === "done") { rounds++; go("miniReset", { id: gid }); go("miniPlay", { id: gid }); }
     go("miniNext", { id: gid });
-    const m = st.state.minis.list[0].matches[i];
+    const m = E.openMatch(st.state.minis.list[0]);
     const a = people.find((x) => x.id === m.p1.id), b = people.find((x) => x.id === m.p2.id);
     couples.add(`${a.name} vs ${b.name}`);
     ok(a.pair === b.pair, `couple ${i + 1} faces each other: ${a.name} vs ${b.name}`);
     go("miniMatch", { id: gid, winner: "team1" });
   }
   ok(couples.size === 3, "every couple gets a turn before anyone repeats");
+  ok(rounds >= 1, "the game finishes itself once everyone has played");
 
   // Re-drawing one side brings their partner along.
+  go("miniReset", { id: gid });
+  go("miniPlay", { id: gid });
   go("miniNext", { id: gid });
   let open = E.openMatch(st.state.minis.list[0]);
   const was = open.p1.id;
@@ -631,10 +637,12 @@ console.log("engine tests");
   ok(two.every((m) => m.table && m.summon != null), "each table gets its own Christmas summons for the pair");
 
   // The odd one out still gets a game — against whoever is free.
+  go("miniUpdate", { id: gid, patch: { tables: 1 } });
   go("miniReset", { id: gid });
   go("miniPlay", { id: gid });
   const drawn = new Set();
   for (let i = 0; i < 4; i++) {
+    if (st.state.minis.list[0].status === "done") { go("miniReset", { id: gid }, people); go("miniPlay", { id: gid }, people); }
     go("miniNext", { id: gid }, people);
     const m = E.openMatch(st.state.minis.list[0]);
     drawn.add(m.p1.id);
@@ -649,6 +657,7 @@ console.log("engine tests");
   go("miniPlay", { id: gid });
   let mixed = 0;
   for (let i = 0; i < 7; i++) {
+    if (st.state.minis.list[0].status === "done") { go("miniReset", { id: gid }, people); go("miniPlay", { id: gid }, people); }
     go("miniNext", { id: gid }, people);
     const m = E.openMatch(st.state.minis.list[0]);
     const a = people.find((x) => x.id === m.p1.id), b = people.find((x) => x.id === m.p2.id);

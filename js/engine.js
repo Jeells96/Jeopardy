@@ -14,6 +14,7 @@ export const otherTeam = (t) => (t === "team1" ? "team2" : "team1");
 export const DEFAULT_SETTINGS = {
   answerSeconds: 15,      // time the buzzed-in player has to answer
   ddSeconds: 30,          // Daily Double: the team gets this long (longer — it's their wager)
+  questionSeconds: 60,    // a clock on screen from the moment a question goes up (0 = off)
   buzzWindowSeconds: 0,   // 0 = buzzers stay open until someone buzzes
   reboundSeconds: 30,     // after a miss, the other team gets this long to buzz in
   readSeconds: 0,         // 0 = host opens buzzers manually; >0 = auto-open after reading time
@@ -22,15 +23,67 @@ export const DEFAULT_SETTINGS = {
   finalNeedsPositive: true, // official rule: only teams with $1+ play Final Jeopardy
   playersRename: true,    // players may rename their own team before Jeopardy starts
   pairUp: true,           // mini games: couples (1a / 1b in Settings → Players) face each other
-  announce: true,         // mini games: read "who's up next" out loud on the screen with sound on
+  teamMode: "couples",    // couples | shuffle (teams drawn, couples together) | random
+  teamBuzzers: false,     // one designated buzzer phone per team instead of everyone's
+  buzzers: {},            // { team1: playerId, team2: playerId } when teamBuzzers is on
   awardsOff: [],          // North Pole Awards the host has switched off
   awardPrize: [],         // …and the ones whose winner gets a 🎟 scratch-it
 };
 
 export const DEFAULT_NAMES = { team1: "Husbands", team2: "Wives" };
+// Teams can be the couples themselves, drawn out of a hat with couples kept together, or
+// drawn with no regard for who came with whom.
+export const TEAM_MODES = [
+  { id: "couples", title: "Husbands vs Wives", about: "the teams are how everyone signs up" },
+  { id: "shuffle", title: "Shuffled, couples together", about: "teams are drawn after everyone joins; a couple stays together, and mini games are still husbands v husbands, wives v wives" },
+  { id: "random", title: "Completely random", about: "teams are drawn with no regard for couples, and anyone can play anyone" },
+];
+export const teamMode = (s) => {
+  const m = s && s.settings && s.settings.teamMode;
+  return TEAM_MODES.some((x) => x.id === m) ? m : "couples";
+};
+// How someone signed up (husband or wife) — the team they play for can be shuffled away
+// from it, but a mini game still matches like against like.
+export const roleOf = (p) => (p && TEAMS.includes(p.role) ? p.role : p && TEAMS.includes(p.team) ? p.team : null);
+export const sameSide = (s, a, b) => (teamMode(s) === "random" ? true : roleOf(a) !== roleOf(b));
+// Teams need pairing up before anything starts — unless nobody is playing as a couple.
+export function unpaired(players, s) {
+  if (teamMode(s) === "random" || (s && s.settings && s.settings.pairUp === false)) return [];
+  const list = (players || []).filter((p) => TEAMS.includes(p.team));
+  return list.filter((p) => !partnerOf(list, p.id));
+}
+// Draw the teams out of a hat. In "shuffle" a couple always lands on the same team.
+export function planTeams(players, s, rand = Math.random) {
+  const mode = teamMode(s);
+  const list = (players || []).filter((p) => TEAMS.includes(p.team));
+  if (!list.length || mode === "couples") return [];
+  const units = [];
+  if (mode === "shuffle") {
+    const seen = new Set();
+    for (const p of list) {
+      if (seen.has(p.id)) continue;
+      const mate = partnerOf(list, p.id);
+      seen.add(p.id);
+      if (mate) seen.add(mate.id);
+      units.push(mate ? [p, mate] : [p]);
+    }
+  } else {
+    for (const p of list) units.push([p]);
+  }
+  // Biggest groups first, each to whichever team has fewer people — so the teams come out even.
+  const bag = units.map((u) => ({ u, k: rand() })).sort((a, b) => b.u.length - a.u.length || a.k - b.k).map((x) => x.u);
+  const out = [];
+  const size = { team1: 0, team2: 0 };
+  for (const u of bag) {
+    const team = size.team1 === size.team2 ? (rand() < 0.5 ? "team1" : "team2") : size.team1 < size.team2 ? "team1" : "team2";
+    size[team] += u.length;
+    for (const p of u) out.push({ id: p.id, team, role: roleOf(p) });
+  }
+  return out;
+}
 
 export const LIMITS = {
-  answerSeconds: [3, 120], ddSeconds: [5, 180], buzzWindowSeconds: [0, 120], reboundSeconds: [5, 120], readSeconds: [0, 30], finalSeconds: [10, 300],
+  answerSeconds: [3, 120], ddSeconds: [5, 180], questionSeconds: [0, 600], buzzWindowSeconds: [0, 120], reboundSeconds: [5, 120], readSeconds: [0, 30], finalSeconds: [10, 300],
 };
 
 const rid = () => Math.random().toString(36).slice(2, 10);
@@ -161,9 +214,17 @@ const findQ = (ctx, id) => (ctx.questions || []).find((q) => q.id === id) || nul
 // =================================================================
 // Game flow
 // =================================================================
+// "Pair up Liz & Jaren first" — a couples night needs everybody matched before it starts.
+function pairingGate(s, ctx) {
+  const left = unpaired(ctx.players, s);
+  if (!left.length) return null;
+  const names = left.slice(0, 6).map((p) => p.name).join(", ");
+  return fail(`Pair everyone up first in ⚙ Settings → Players — ${names}${left.length > 6 ? ` and ${left.length - 6} more` : ""} ${left.length === 1 ? "has" : "have"} no partner. (Or switch off “Couples face each other”.)`);
+}
 export function startGame(s, { control } = {}, ctx) {
   if (!["lobby", "minis"].includes(s.phase)) return null;
   if (!boardClues(ctx.questions, 1).length) return fail("Load your questions first (⚙ Settings → Questions).");
+  if (!s.jStarted) { const gate = pairingGate(s, ctx); if (gate) return gate; }
   const minis = { ...minisOf(s), current: null, back: null };
   // Already started earlier and the host stepped away: carry on where they left off.
   if (s.jStarted) return builder(s, ctx).field("phase", "board").field("clue", null).field("minis", minis).sfx("intro").done();
@@ -323,11 +384,22 @@ export function pauseBuzzers(s, _p, ctx) {
 // t = press time by the shared clock }). The earliest press wins; it can only be decided
 // once BUZZ_GRACE_MS has passed since that press (slower phones' presses may still be on
 // their way). Also returns the runners-up with their reaction times.
+// One buzzer per team: only the phone the host handed it to can buzz.
+export const teamBuzzers = (s) => !!(s && s.settings && s.settings.teamBuzzers);
+export const buzzerFor = (s, team) => (s && s.settings && s.settings.buzzers && s.settings.buzzers[team]) || null;
+export const canBuzz = (s, p) => !teamBuzzers(s) || (!!p && buzzerFor(s, p.team) === p.id);
+export function setBuzzer(s, { team, pid }, ctx) {
+  if (!TEAMS.includes(team)) return null;
+  const st = { ...DEFAULT_SETTINGS, ...(s.settings || {}) };
+  return builder(s, ctx).field("settings", { ...st, buzzers: { ...(st.buzzers || {}), [team]: pid || null } }).done();
+}
+
 export function claimBuzz(s, { buzzRound, candidates, pun }, ctx) {
   const c = s.clue;
   if (!c || c.stage !== "open" || c.buzzRound !== buzzRound) return null;
+  const allowed = (b) => !teamBuzzers(s) || buzzerFor(s, b.team) === b.deviceId;
   const presses = (Array.isArray(candidates) ? candidates : [])
-    .filter((b) => b && b.deviceId && TEAMS.includes(b.team) && !c.blocked.includes(b.team) && Number.isFinite(b.t) && b.t >= c.openedAt - 30)
+    .filter((b) => b && b.deviceId && TEAMS.includes(b.team) && allowed(b) && !c.blocked.includes(b.team) && Number.isFinite(b.t) && b.t >= c.openedAt - 30)
     .sort((a, b) => a.t - b.t || (a.seq || 0) - (b.seq || 0));
   if (!presses.length) return null;
   const w = presses[0];
@@ -515,9 +587,11 @@ export function undo(s, _p, ctx) {
       ...M,
       list: M.list.map((g) => {
         if (g.id !== last.miniId) return g;
+        // A game that finished itself (everyone had played) re-opens with the undone result.
+        const open = g.status === "done" && !last.finish ? { status: "active", result: null } : {};
         if (last.finish) return { ...g, status: "active", result: null };
-        if (last.matchId) return { ...g, matches: g.matches.map((m) => (m.id === last.matchId ? { ...m, winner: null } : m)) };
-        return g;
+        if (last.matchId) return { ...g, ...open, matches: g.matches.map((m) => (m.id === last.matchId ? { ...m, winner: null } : m)) };
+        return { ...g, ...open };
       }),
     });
   }
@@ -649,6 +723,7 @@ export function setSettings(s, { patch }, ctx) {
   const next = { ...DEFAULT_SETTINGS, ...(s.settings || {}) };
   for (const [k, v] of Object.entries(patch || {})) {
     if (LIMITS[k]) next[k] = clamp(Math.round(Number(v) || 0), LIMITS[k]);
+    else if (k === "teamMode") next.teamMode = TEAM_MODES.some((m) => m.id === v) ? v : next.teamMode;
     else if (k in DEFAULT_SETTINGS && typeof DEFAULT_SETTINGS[k] === "boolean") next[k] = !!v;
   }
   return builder(s, ctx).field("settings", next).done();
@@ -697,8 +772,8 @@ function blankProgress() {
 // ---------- the game clock ----------
 // Some games are played against the clock ("30 seconds to stack the most cups"). Jaren
 // starts it; every screen counts down off the same shared clock, so several tables all
-// play to the same timer, and the horn sounds everywhere at once when it runs out.
-export const TIMER_LEAD_MS = 700; // the horn is cued a moment early so it lands on zero
+// play to the same timer, and time's up sounds everywhere at once when it runs out.
+export const TIMER_LEAD_MS = 700; // the sound is cued a moment early so it lands on zero
 export const miniClock = (g) => (g && g.clock) || null;
 export const miniClockLeft = (g, now) => { const c = miniClock(g); return c ? Math.max(0, c.endsAt - now) : 0; };
 export const miniClockRunning = (g, now) => { const c = miniClock(g); return !!c && now < c.endsAt; };
@@ -713,12 +788,12 @@ export function miniTimerStop(s, { id }, ctx) {
   if (!g || !g.clock) return null;
   return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, clock: null })))).done();
 }
-// Time's up: the horn, on every screen at the same instant.
+// Time's up: the same sound as a wrong answer, on every screen at the same instant.
 export function miniTimerDone(s, { id }, ctx) {
   const g = miniById(s, id);
   const c = miniClock(g);
   if (!c || c.done || ctx.now < c.endsAt - TIMER_LEAD_MS) return null;
-  return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, clock: { ...c, done: true } })))).sfx("horn").done();
+  return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, clock: { ...c, done: true } })))).sfx("wrong").done();
 }
 
 function cleanMini(src) {
@@ -941,8 +1016,20 @@ export function miniUpdate(s, { id, patch }, ctx) {
   if (!g || !patch) return null;
   const started = g.status !== "pending" || g.matches.length > 0 || g.entries.length > 0;
   const next = cleanMini({ ...g, ...patch, ...(patch.type === "h2h" || patch.mode === "normal" ? { mode: "normal" } : {}) });
-  if (started && (next.type !== g.type || next.award !== g.award || next.mode !== (g.mode || "normal"))) return fail("That game has already started — reset it before changing how it's played.");
-  return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, ...next })))).done();
+  if (started && (next.type !== g.type || next.mode !== (g.mode || "normal"))) return fail("That game has already started — reset it before changing how it's played.");
+  const scoring = next.award !== g.award || next.points !== g.points;
+  if (started && scoring && g.status === "done") return fail("That game is finished — ↺ Reset it to change how it's scored.");
+  const b = builder(s, ctx);
+  // Switched to "points for every matchup win" half way through? Settle up, so the wins
+  // already recorded pay out properly instead of the change being refused.
+  if (started && scoring) {
+    const given = { team1: 0, team2: 0 };
+    for (const h of s.history || []) if (h.miniId === id && given[h.team] !== undefined) given[h.team] += h.delta;
+    const want = { team1: 0, team2: 0 };
+    if (next.award === "match") for (const m of g.matches) if (m.winner && m.winner !== "tie") want[m.winner] += next.points;
+    for (const t of TEAMS) if (want[t] - given[t]) b.score(t, want[t] - given[t], "mini-fix", { kind: "mini", miniId: id });
+  }
+  return b.field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, ...next })))).done();
 }
 export function miniRemove(s, { id }, ctx) {
   const M = minisOf(s);
@@ -1001,6 +1088,8 @@ export function miniTableRemove(s, { id, table }, ctx) {
 export function minisStart(s, _p, ctx) {
   if (s.phase === "minis") return null;
   if (s.phase !== "lobby" && s.phase !== "board") return fail(NO_MINIS_NOW[s.phase] || "Not right now.");
+  const gate = pairingGate(s, ctx);
+  if (gate) return gate;
   return builder(s, ctx).field("phase", "minis")
     .field("minis", { ...minisOf(s), current: null, back: s.phase === "board" ? "board" : null }).done();
 }
@@ -1011,8 +1100,10 @@ export function minisEnd(s, _p, ctx) {
   return builder(s, ctx).field("phase", "board").field("minis", { ...M, current: null, back: null }).done();
 }
 export function miniPlay(s, { id }, ctx) {
-  if (!miniById(s, id)) return null;
+  const game = miniById(s, id);
+  if (!game) return null;
   if (!["lobby", "minis", "board"].includes(s.phase)) return fail(NO_MINIS_NOW[s.phase] || "Not right now.");
+  if (game.type === "h2h") { const gate = pairingGate(s, ctx); if (gate) return gate; }
   const M = minisOf(s);
   const back = s.phase === "board" ? "board" : s.phase === "minis" ? M.back : null;
   const list = mapMini(s, id, (g) => (g.status === "pending" ? { ...g, status: "active" } : g));
@@ -1043,7 +1134,7 @@ export function miniNext(s, { id, table }, ctx) {
     const added = [];
     const anyone = TEAMS.some((t) => teamPlayers(ctx, t).length);
     let played = g.played, tonight = tonightOf(s);
-    const pairs = pairingOn(s);
+    const pairs = pairingOn(s) && teamMode(s) === "couples";
     // Filling several tables in one go must not start a new round at the last table while
     // somebody still hasn't played this one: that table waits instead (the host can still
     // draw for it on its own to get it going again).
@@ -1052,7 +1143,8 @@ export function miniNext(s, { id, table }, ctx) {
     for (const slot of free) {
       if (added.length && !TEAMS.every(fresher(ctx, played, busy))) break; // nobody left who hasn't played
       const p1 = choose(ctx, "team1", played.team1, [lastSide(g, "p1")], busy, tonight.team1, pairs ? freeMate : null);
-      const p2 = (pairs && mateFor(ctx, p1, "team2", busy)) || choose(ctx, "team2", played.team2, [lastSide(g, "p2")], busy, tonight.team2);
+      const like = teamMode(s) === "shuffle" && p1 ? (p) => roleOf(p) === roleOf(ctx.players.find((x) => x.id === p1.id)) : null;
+      const p2 = (pairs && mateFor(ctx, p1, "team2", busy)) || choose(ctx, "team2", played.team2, [lastSide(g, "p2")], busy, tonight.team2, like);
       const short = (!p1 && teamPlayers(ctx, "team1").length) || (!p2 && teamPlayers(ctx, "team2").length);
       if (added.length && (short || !anyone)) break; // not enough free players for another table
       if (short && open.length) break;
@@ -1089,6 +1181,17 @@ export function miniNext(s, { id, table }, ctx) {
   }
   return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...withTurns(x, [...turnsOf(x), ...added]), played })), { ...sp.extra(), tonight })).sfx("pick").done();
 }
+// Everyone has had their turn and no table is still playing: the game finishes itself.
+function autoFinish(s, res, id, ctx) {
+  if (!res || res.error) return res;
+  const after = { ...s, ...res.set };
+  const g = miniById(after, id);
+  if (!g || g.status !== "active" || g.mode === "draw" || g.type === "all") return res;
+  if (openMatches(g).length || turnsOf(g).length || !miniEveryonePlayed(g, ctx.players)) return res;
+  const fin = miniFinish(after, { id }, ctx);
+  if (!fin || fin.error) return res;
+  return { ...res, set: { ...res.set, ...fin.set } };
+}
 const findOpen = (g, matchId) => (matchId ? openMatches(g).find((m) => m.id === matchId) : openMatch(g)) || null;
 const findTurn = (g, turnId) => (turnId ? turnsOf(g).find((t) => t.id === turnId) : turnsOf(g)[0]) || null;
 export function miniRepick(s, { id, team, matchId, turnId }, ctx) {
@@ -1101,7 +1204,7 @@ export function miniRepick(s, { id, team, matchId, turnId }, ctx) {
     const busy = busyIn(openMatches(g).filter((x) => x.id !== m.id));
     const next = { ...m };
     let played = g.played, tonight = tonightOf(s);
-    const pairs = pairingOn(s);
+    const pairs = pairingOn(s) && teamMode(s) === "couples";
     const keyOf = (t) => (t === "team1" ? "p1" : "p2");
     const drop = (t) => { const was = m[keyOf(t)] ? m[keyOf(t)].id : null; played = unmark(played, t, was); tonight = unmark(tonight, t, was); return was; };
     const take = (t, pick) => { next[keyOf(t)] = pick; if (pick) { played = markPlayed(played, t, pick.id, ctx); tonight = markPlayed(tonight, t, pick.id, ctx); } };
@@ -1190,7 +1293,7 @@ export function miniMatch(s, { id, winner, matchId }, ctx) {
   const b = builder(s, ctx);
   if (g.award === "match" && winner !== "tie" && g.points) b.score(winner, g.points, "mini", { kind: "mini", miniId: g.id, matchId: m.id });
   b.field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, played, matches: x.matches.map((y) => (y.id === m.id ? { ...y, winner } : y)) }))));
-  return b.sfx(winner === "tie" ? "buzz" : "correct").done();
+  return autoFinish(s, b.done(), id, ctx);
 }
 // ---------- blind drawing ----------
 // Everyone with a phone draws at the same time, right where they're sitting (no tables).
@@ -1241,39 +1344,81 @@ export function miniDrawCancel(s, { id, matchId }, ctx) {
   return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, matches: x.matches.filter((m) => m.id !== r.id), picNext: Math.max(0, (x.picNext || 0) - 1) })))).done();
 }
 // A phone sent its drawing (the drawing itself is saved in its own document).
-export function miniDrawSubmitted(s, { id, matchId, pid }, ctx) {
+// Anybody with a phone can draw, even if they joined after the round started.
+export function miniDrawSubmitted(s, { id, matchId, pid, name, team }, ctx) {
   const g = miniById(s, id);
   if (!g || g.mode !== "draw") return null;
   const r = drawRound(g);
-  if (!r || (matchId && r.id !== matchId) || !r.drawers.some((d) => d.id === pid) || (r.done || {})[pid]) return null;
-  return builder(s, ctx).field("minis", setRound(s, id, { ...r, done: { ...(r.done || {}), [pid]: true } })).sfx("buzz").done();
+  if (!r || (matchId && r.id !== matchId) || (r.done || {})[pid]) return null;
+  const known = r.drawers.some((d) => d.id === pid);
+  const late = (ctx.players || []).find((p) => p.id === pid && !p.manual && TEAMS.includes(p.team));
+  if (!known && !late) return null;
+  const drawers = known ? r.drawers : [...r.drawers, { id: pid, name: (late && late.name) || name || "?", team: (late && late.team) || team }];
+  return builder(s, ctx).field("minis", setRound(s, id, { ...r, drawers, done: { ...(r.done || {}), [pid]: true } })).sfx("buzz").done();
 }
-// The website's verdict: scores are 0–100 shape matches per drawer (null = no drawing).
-// The best drawing wins the round for its team (a tie if both teams share the top score).
-export function miniDrawJudge(s, { id, matchId, scores = {} }, ctx) {
+
+// ---------- the vote ----------
+// Nobody is judged by the website: the drawings go up with the names hidden and everyone
+// votes for the one they like best. Most votes wins the round for their team.
+export const drawVotes = (r) => (r && r.votes) || {};
+export function drawTally(r) {
+  const out = {};
+  for (const d of (r && r.drawers) || []) if ((r.done || {})[d.id]) out[d.id] = 0;
+  for (const pick of Object.values(drawVotes(r))) if (pick in out) out[pick]++;
+  return out;
+}
+export const drawVoters = (r, players) => (players || []).filter((p) => TEAMS.includes(p.team) && !p.manual && (r.drawers || []).some((d) => d.id === p.id));
+export function drawVoteProgress(r, players) {
+  const ids = new Set(drawVoters(r, players).map((p) => p.id));
+  const cast = Object.keys(drawVotes(r)).filter((v) => ids.has(v)).length;
+  return { cast, total: ids.size, all: ids.size > 0 && cast >= ids.size };
+}
+// Pencils down → the drawings go up for everyone to vote on (names hidden).
+// `sent` is the list of players whose drawing has arrived (the host's screen is watching
+// them come in) — including anyone who joined after the round started.
+export function miniDrawVoteOpen(s, { id, matchId, sent }, ctx) {
   const g = miniById(s, id);
   if (!g || g.mode !== "draw") return null;
   const r = drawRound(g);
-  if (!r || (matchId && r.id !== matchId)) return null;
-  const num = (v) => (v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v)) ? clamp(Math.round(Number(v)), [0, 100]) : null);
-  // Drawings are their own documents; the judge passes a score for each one it found (and
-  // null for anyone who didn't send). Older rounds marked each drawing as it arrived.
-  const marked = Object.keys(r.done || {}).length > 0;
-  const sc = {}, done = {};
-  for (const d of r.drawers) {
-    sc[d.id] = !marked || r.done[d.id] ? num(scores[d.id]) : null;
-    if (sc[d.id] != null) done[d.id] = true;
+  if (!r || (matchId && r.id !== matchId) || r.voting) return null;
+  const done = { ...(r.done || {}) };
+  let drawers = r.drawers;
+  for (const pid of Array.isArray(sent) ? sent : []) {
+    const p = (ctx.players || []).find((x) => x.id === pid && !x.manual && TEAMS.includes(x.team));
+    if (!p && !drawers.some((d) => d.id === pid)) continue;
+    done[pid] = true;
+    if (!drawers.some((d) => d.id === pid)) drawers = [...drawers, { id: p.id, name: p.name, team: p.team }];
   }
-  const ranked = drawRanking({ ...r, done, scores: sc });
+  if (!Object.keys(done).length) return fail("No drawings have come in yet.");
+  return builder(s, ctx).field("minis", setRound(s, id, { ...r, drawers, done, voting: true, votes: {} })).sfx("pick").done();
+}
+// The reveal: names on, votes counted, and the best drawing wins the round for its team.
+// The votes come from the host's screen, which watches them land one document at a time
+// (nothing to queue behind, however many phones vote at once).
+export function miniDrawReveal(s, { id, matchId, votes }, ctx) {
+  const g = miniById(s, id);
+  if (!g || g.mode !== "draw") return null;
+  const r0 = drawRound(g);
+  if (!r0 || !r0.voting || (matchId && r0.id !== matchId)) return null;
+  const clean = {};
+  const canVote = (pid) => (ctx.players || []).some((p) => p.id === pid && !p.manual && TEAMS.includes(p.team));
+  for (const [voter, pick] of Object.entries(votes || {})) {
+    if ((r0.done || {})[pick] && pick !== voter && canVote(voter)) clean[voter] = pick;
+  }
+  const r = { ...r0, votes: clean };
+  const sc = drawTally(r);
+  const scores = {};
+  for (const d of r.drawers) scores[d.id] = (r.done || {})[d.id] ? sc[d.id] || 0 : null;
+  const ranked = drawRanking({ ...r, scores });
   const top = ranked.length ? ranked[0].score : null;
   const topTeams = new Set(ranked.filter((x) => top != null && x.score === top).map((x) => x.team));
-  const winner = topTeams.size === 1 ? [...topTeams][0] : "tie";
-  // Every drawing is a score in the standings: the best one of the night wins the game.
+  const winner = top ? (topTeams.size === 1 ? [...topTeams][0] : "tie") : "tie";
+  // Every drawing is a score in the standings: the most votes of the night wins the game.
   const entries = ranked.filter((d) => d.score != null)
     .map((d) => ({ id: rid(), pid: d.id, name: d.name, team: d.team, score: d.score, at: ctx.now, roundId: r.id }));
   let played = g.played;
   for (const d of r.drawers) played = addOnce(played, d.team, d.id);
-  const judged = { ...r, winner, done, scores: sc, judged: ctx.now };
+  const judged = { ...r, winner, scores, voting: false, judged: ctx.now };
   return builder(s, ctx)
     .field("minis", withList(s, mapMini(s, id, (x) => ({
       ...x, played, entries: [...x.entries, ...entries], matches: x.matches.map((y) => (y.id === r.id ? judged : y)),
@@ -1301,8 +1446,8 @@ export function miniScore(s, { id, score, turnId }, ctx) {
   if (score == null || !Number.isFinite(v)) return fail("Type their score as a number first.");
   const entry = { id: rid(), pid: t.pid, name: t.name, team: t.team, score: Math.round(v * 100) / 100, at: ctx.now };
   const played = addOnce(g.played, t.team, t.pid); // (marked when they were picked)
-  return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...withTurns(x, turnsOf(x).filter((y) => y.id !== t.id)), played, entries: [...x.entries, entry] }))))
-    .sfx("buzz").done();
+  const b = builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...withTurns(x, turnsOf(x).filter((y) => y.id !== t.id)), played, entries: [...x.entries, entry] }))));
+  return autoFinish(s, b.done(), id, ctx);
 }
 export function miniEntryRemove(s, { id, entryId }, ctx) {
   const g = miniById(s, id);
@@ -1419,7 +1564,7 @@ export function voteBack(s, _p, ctx) {
 export function playerStats(s) {
   const st = {};
   const row = (pid, name, team) => {
-    if (!st[pid]) st[pid] = { pid, name: name || "?", team: team || null, right: 0, wrong: 0, unanswered: 0, earned: 0, fast: null, minis: 0, drawing: null };
+    if (!st[pid]) st[pid] = { pid, name: name || "?", team: team || null, right: 0, wrong: 0, unanswered: 0, earned: 0, fast: null, minis: 0, lost: 0, drawing: null };
     return st[pid];
   };
   for (const h of (s && s.history) || []) {
@@ -1439,6 +1584,13 @@ export function playerStats(s) {
       }
       const p = m.winner === "team1" ? m.p1 : m.winner === "team2" ? m.p2 : null;
       if (p && p.id) row(p.id, p.name, m.winner).minis++;
+      // …and the one who lost that matchup
+      const l = m.winner === "team1" ? m.p2 : m.winner === "team2" ? m.p1 : null;
+      if (l && l.id) row(l.id, l.name, otherTeam(m.winner)).lost++;
+    }
+    // Best overall: everyone who played for the team that didn't win it.
+    if (g.status === "done" && g.result && TEAMS.includes(g.result.winner) && g.type === "best" && g.mode !== "draw") {
+      for (const e of g.entries || []) if (e.team !== g.result.winner) row(e.pid, e.name, e.team).lost++;
     }
     // "Everyone at once": whoever won it for their team.
     const by = g.result && g.result.by;
@@ -1462,6 +1614,7 @@ export const AWARDS = [
   { id: "minis", icon: "🏆", title: "North Pole Champ", about: "most mini-game wins" },
   { id: "art", icon: "🎨", title: "Santa's Sketch Artist", about: "best Blind Drawing" },
   { id: "bold", icon: "🪨", title: "Naughty List", about: "most wrong or unanswered" },
+  { id: "sore", icon: "😤", title: "Sore Loser", about: "lost the most mini games" },
   { id: "sweater", icon: "🧶", title: "Ugliest Sweater", about: "the vote" },
 ];
 export const awardById = (id) => AWARDS.find((a) => a.id === id) || null;
@@ -1481,9 +1634,13 @@ export function nightAwards(s) {
   const rows = Object.values(playerStats(s));
   const out = [];
   // One person can win several — being the Head Elf doesn't rule you out of anything else.
+  // With one buzzer per team there's no telling who answered, so the awards that come
+  // from buzzing in aren't given.
+  const BUZZ_AWARDS = ["brain", "fast", "earn", "bold"];
   const add = (id, list, detail) => {
     const a = awardById(id);
     if (!a || !list.length || list.length > 3 || !awardOn(s, id)) return;
+    if (teamBuzzers(s) && BUZZ_AWARDS.includes(id)) return;
     out.push({ id, icon: a.icon, title: a.title, detail, prize: awardPrize(s, id), winners: list.map((r) => ({ pid: r.pid, name: r.name, team: r.team })) });
   };
   const most = (key, min = 1) => {
@@ -1507,6 +1664,8 @@ export function nightAwards(s) {
   const coal = most("wrong");
   const coalWhy = (r) => [r.wrong - r.unanswered ? `${r.wrong - r.unanswered} wrong` : "", r.unanswered ? `${r.unanswered} unanswered` : ""].filter(Boolean).join(" · ");
   add("bold", coal, coal.length === 1 ? coalWhy(coal[0]) : coal.length ? `${coal[0].wrong} wrong or unanswered` : "");
+  const sore = most("lost");
+  add("sore", sore, sore.length ? `lost ${sore[0].lost} game${sore[0].lost === 1 ? "" : "s"}` : "");
   const V = voteOf(s);
   const crowned = V.stage === "reveal" ? voteResults(s).winners : V.last || [];
   if (crowned.length) add("sweater", crowned.map((w) => ({ pid: w.pid, name: w.name, team: null })), `${crowned[0].votes} vote${crowned[0].votes === 1 ? "" : "s"}`);
@@ -1562,7 +1721,7 @@ export const ACTIONS = {
   revealAnswer, closeClue, adjustScore, setScore, undo, finalStart, finalSetEligible, finalWager,
   finalRevealClue, finalWagerUndo, finalAnswer, finalLock, finalJudge, finalFinish, endGame,
   setTeamName, setSettings, newGame, setLoaded, leaveJeopardy, leaveMinis,
-  miniSetTable, miniDrawRound, miniDrawStart, miniDrawCancel, miniDrawSubmitted, miniDrawJudge, voteSetup, voteToggle, voteOpen, castVote, voteReveal, voteBack,
-  miniTableAdd, miniTableRemove, setAward, drawPrize, miniTimerStart, miniTimerStop, miniTimerDone, miniAdd, miniUpdate, miniRemove, miniMove, miniReset, minisStart, minisEnd, miniPlay, miniClose,
+  miniSetTable, miniDrawRound, miniDrawStart, miniDrawCancel, miniDrawSubmitted, miniDrawVoteOpen, miniDrawReveal, voteSetup, voteToggle, voteOpen, castVote, voteReveal, voteBack,
+  miniTableAdd, miniTableRemove, setAward, drawPrize, setBuzzer, miniTimerStart, miniTimerStop, miniTimerDone, miniAdd, miniUpdate, miniRemove, miniMove, miniReset, minisStart, minisEnd, miniPlay, miniClose,
   miniNext, miniRepick, miniSetPlayer, miniMatch, miniMatchRemove, miniScore, miniEntryRemove, miniFinish,
 };

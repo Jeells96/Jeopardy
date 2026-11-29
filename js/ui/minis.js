@@ -27,7 +27,7 @@ export const subDocId = (roundId, pid) => `drawsub-${roundId}-${pid}`;
 const J = (o) => esc(JSON.stringify(o));
 const actAttr = (name, p = {}, extra = {}) => `data-action="act" data-p="${J({ name, p, ...extra })}"`;
 const num = (v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
-const scoreText = (g, v) => (isDraw(g) ? `${num(v)}% match` : `${num(v)}${g.unit ? " " + esc(g.unit) : ""}`);
+const scoreText = (g, v) => (isDraw(g) ? `${num(v)} vote${Number(v) === 1 ? "" : "s"}` : `${num(v)}${g.unit ? " " + esc(g.unit) : ""}`);
 const prize = (g) => (g.type === "h2h" && g.award === "match" ? `${money(g.points)} per ${isDraw(g) ? "round" : "matchup"} win` : `${money(g.points)} to the winners`);
 const namesOn = (G, team) => G.P.filter((p) => !team || p.team === team).map((p) => p.name);
 // The names shuffled before landing on a pick: only people still in the pool (and the pick).
@@ -285,7 +285,7 @@ function timerSteps(G, g, out) {
     out.status += `<div class="timerline running">⏱ <span class="cd" data-deadline="${c.endsAt}" data-format="ms">${esc(mmss(c.endsAt - G.now()))}</span> left <span class="muted">— every table is playing to this clock</span></div>`;
     out.buttons.push({ label: "⏹ Stop the timer", action: "act", params: act("miniTimerStop"), kind: "ghost", key: "K" });
   } else {
-    if (c) out.status += `<div class="timerline up">📣 Time's up! <span class="muted">— the horn sounded on every screen</span></div>`;
+    if (c) out.status += `<div class="timerline up">📣 Time's up! <span class="muted">— it sounded on every board screen</span></div>`;
     out.buttons.push({ label: `⏱ ${c ? "Restart" : "Start"} the timer <small>(${timerLabel(g)})</small>`, action: "act", params: act("miniTimerStart"), kind: c ? "ghost" : "primary", key: "K" });
   }
 }
@@ -779,7 +779,7 @@ function stepPanel(G, g, m, size = "") {
   </div>`;
 }
 // Blind drawing is scored like any Best overall game: each team's best drawing so far.
-const bestPct = (st, t) => (st.best[t] ? `${st.best[t].score}%` : "—");
+const bestPct = (st, t) => (st.best[t] ? `${st.best[t].score}` : "—");
 const bestWho = (st, t) => (st.best[t] ? st.best[t].name : "");
 const roundNo = (g, r) => E.drawRounds(g).findIndex((x) => x.id === r.id) + 1;
 const lastRound = (g) => { const rs = E.drawRounds(g); return rs.length ? rs[rs.length - 1] : null; };
@@ -800,12 +800,13 @@ function drawVerdict(G, g, r) {
   const best = scored[0] || null;
   const worst = scored.length > 1 ? scored[scored.length - 1] : null;
   if (!best) return `<div class="mg-wait">No drawings were sent this round 🎄</div>`;
+  if (r.voting) return drawVoteBoard(G, r);
   const tie = r.winner === "tie";
   const panel = (d, role, label) => `<div class="dpanel ${role}">
       <div class="dp-label">${label}</div>
       ${drawingSvg(G, subDocId(r.id, d.id))}
       <div class="dp-name ${d.team}">${esc(d.name)} <small>· ${esc(tn(G, d.team))}</small></div>
-      <div class="dp-score">${d.score}% match</div></div>`;
+      <div class="dp-score">${d.score} vote${d.score === 1 ? "" : "s"}</div></div>`;
   return `<div class="dverdict" data-key="dv-${esc(r.id)}">
     <div class="dpanels n${worst ? 3 : 2}">
       <div class="dpanel ref"><div class="dp-label">The picture</div>${drawingSvg(G, r.pic)}<div class="dp-name">&nbsp;</div><div class="dp-score">&nbsp;</div></div>
@@ -823,27 +824,39 @@ function drawBrowser(G, g, r) {
   const def = mine && mine.sent ? mine.id : ranked[0] && ranked[0].sent ? ranked[0].id : "pic";
   const pick = G.ui.drawPick && G.ui.drawPick.rid === r.id ? G.ui.drawPick.pid : def;
   const sel = ranked.find((d) => d.id === pick) || null;
-  const pct = (d) => (d.score == null ? "no drawing" : `${d.score}% match`);
+  const pct = (d) => (d.score == null ? "no drawing" : `${d.score} vote${d.score === 1 ? "" : "s"}`);
   const title = !sel ? "The picture" : sel.id === G.deviceId ? `Your drawing — ${pct(sel)}` : `${esc(sel.name)}'s drawing — ${pct(sel)}`;
   const view = !sel ? drawingSvg(G, r.pic, "mine") : sel.sent ? drawingSvg(G, subDocId(r.id, sel.id), "mine") : `<div class="drawing mine empty">No drawing sent</div>`;
   const rows = ranked.map((d, i) => `<button class="${cls("dlb-row", d.team, d.id === pick && "on", d.id === G.deviceId && "me")}" data-action="draw-view" data-rid="${esc(r.id)}" data-pid="${esc(d.id)}" data-key="dlb-${esc(d.id)}">
-      <span class="dlb-n">${i === 0 && d.score != null ? "🏆" : i + 1}</span><span class="dlb-name">${esc(d.name)}${d.id === G.deviceId ? " <small>(you)</small>" : ""}</span><span class="dlb-team">${esc(tn(G, d.team))}</span><b>${d.score == null ? "—" : d.score + "%"}</b></button>`).join("");
+      <span class="dlb-n">${i === 0 && d.score != null ? "🏆" : i + 1}</span><span class="dlb-name">${esc(d.name)}${d.id === G.deviceId ? " <small>(you)</small>" : ""}</span><span class="dlb-team">${esc(tn(G, d.team))}</span><b>${d.score == null ? "—" : d.score}</b></button>`).join("");
   return `<div class="dbrowse" data-key="db-${esc(r.id)}">
     <div class="mysub"><small>${title}</small>${view}</div>
     <div class="dlb"><div class="dlb-head"><span>Leaderboard</span><small>tap anyone to see their drawing</small>
       <button class="${cls("chipbtn", !sel && "on")}" data-action="draw-view" data-rid="${esc(r.id)}" data-pid="pic">🖼 The picture</button></div>${rows}</div>
   </div>`;
 }
+// While the vote is on: every drawing up on the big screen, numbered, no names.
+function drawVoteBoard(G, r) {
+  const sent = (r.drawers || []).filter((d) => (r.done || {})[d.id]);
+  const pr = E.drawVoteProgress({ ...r, votes: G.dvotes || {} }, G.P);
+  return `<div class="dvote" data-key="dv-${esc(r.id)}">
+    <div class="dv-head">🗳 Vote on your phone for the best one — no names until the votes are in</div>
+    <div class="dv-grid n${Math.min(8, sent.length)}">${sent.map((d, i) => `<div class="dv-cell" data-key="dvc-${esc(d.id)}">
+      <div class="dv-n">${i + 1}</div>${drawingSvg(G, subDocId(r.id, d.id))}</div>`).join("")}</div>
+    <div class="dv-count">${pr.cast} of ${pr.total} votes in</div>
+  </div>`;
+}
 function roundChip(G, g, m) {
   const b = E.drawRanking(m)[0];
-  return `<span class="mchip ${m.winner}">Round ${roundNo(g, m)}: ${m.winner === "tie" ? "🤝 tie" : `🏆 <b>${esc(b ? b.name : tn(G, m.winner))}</b>${b && b.score != null ? ` ${b.score}%` : ""}`}</span>`;
+  return `<span class="mchip ${m.winner}">Round ${roundNo(g, m)}: ${m.winner === "tie" ? "🤝 tie" : `🏆 <b>${esc(b ? b.name : tn(G, m.winner))}</b>${b && b.score != null ? ` ${b.score} vote${b.score === 1 ? "" : "s"}` : ""}`}</span>`;
 }
 function drawView(G, M, g) {
   const st = E.miniStanding(g);
   const r = E.drawRound(g);
   const last = lastRound(g);
   let main;
-  if (r) main = `${stepPanel(G, g, r)}<div class="dstatus" data-key="dst-${esc(r.id)}"><b>Round ${roundNo(g, r)}</b> · ✓ ${sentCount(G, r)} of ${r.drawers.length} drawings sent</div>${drawerChips(G, r)}`;
+  if (r && r.voting) main = drawVoteBoard(G, r);
+  else if (r) main = `${stepPanel(G, g, r)}<div class="dstatus" data-key="dst-${esc(r.id)}"><b>Round ${roundNo(g, r)}</b> · ✓ ${sentCount(G, r)} of ${r.drawers.length} drawings sent</div>${drawerChips(G, r)}`;
   else if (last && last.winner) main = `<div class="dstatus"><b>${esc(g.name)} · Round ${roundNo(g, last)}</b> — the website's verdict</div>${drawVerdict(G, g, last)}`;
   else main = `<div class="mg-wait">✏️ Everyone draws at once — right where you're sitting!</div>`;
   const past = E.drawRounds(g).filter((x) => x.winner && (r || x.id !== (last && last.id))).slice(-5).reverse();
@@ -855,7 +868,7 @@ function drawView(G, M, g) {
       <span class="t-sep">–</span>
       <span class="t team2"><b>${bestPct(st, "team2")}</b>${bestWho(st, "team2") ? `<small>${esc(bestWho(st, "team2"))}</small>` : ""} ${esc(tn(G, "team2"))}</span>
     </div>
-    <div class="tally-note">Best drawing of the night wins ${money(g.points)}</div>
+    <div class="tally-note">Most votes of the night wins ${money(g.points)}</div>
     <div class="mhistory">${past.map((x) => roundChip(G, g, x)).join("")}</div>
   </div>`;
 }
@@ -879,9 +892,15 @@ function drawSteps(G, g, { btn, act, B, st, n1, n2 }) {
     if (!r.startedAt) {
       btn(`▶ Start drawing <small>(new step every ${g.stepSeconds || 20}s)</small>`, "act", act("miniDrawStart", { id: g.id }), "primary", "Space");
       btn("↶ Undo round", "act", act("miniDrawCancel", { id: g.id, matchId: r.id }));
+    } else if (r.voting) {
+      const pr = E.drawVoteProgress({ ...r, votes: G.dvotes || {} }, G.P);
+      status = `<b>${esc(g.name)}</b> · 🗳 Voting — <b>${pr.cast}</b> of <b>${pr.total}</b> votes in. <span class="muted">Names stay hidden until you reveal.</span>`;
+      panel = `<div class="mpanel wrap">${E.drawRanking(r).filter((d) => d.sent).map((d, i) => `<span class="echip"><span class="mchip ${d.team}">${i + 1}. ${esc(d.name)}</span></span>`).join("")}</div>`;
+      btn("🏆 Reveal the winner", "draw-reveal", { id: g.id, matchId: r.id }, pr.all ? "primary" : "ghost", "");
+      btn("↶ Undo round", "mini-draw-cancel-ask", { id: g.id, matchId: r.id });
     } else {
       const over = ph.stage === "done";
-      btn(`⏭ Judge now <small>(${sent} of ${r.drawers.length} sent)</small>`, "mini-draw-judge", { id: g.id, matchId: r.id }, over ? "primary" : "ghost", over ? "Space" : "");
+      btn(`🗳 Vote on the drawings <small>(${sent} of ${r.drawers.length} in)</small>`, "draw-vote-open", { id: g.id, matchId: r.id }, over ? "primary" : "ghost", "");
       btn("↶ Undo round", "mini-draw-cancel-ask", { id: g.id, matchId: r.id });
     }
   } else {
@@ -896,11 +915,29 @@ function drawSteps(G, g, { btn, act, B, st, n1, n2 }) {
 }
 // Players' phones: everyone gets a full-screen drawing pad; nothing is sent until they
 // hold "Send". Then: how they did.
+// Everyone votes for the drawing they like best — numbered, no names, and never your own.
+function drawVotePhone(G, r) {
+  const sent = (r.drawers || []).filter((d) => (r.done || {})[d.id]);
+  const mine = (G.dvotes || {})[G.deviceId];
+  const pr = E.drawVoteProgress({ ...r, votes: G.dvotes || {} }, G.P);
+  return `<div class="ph-card hero vote" data-key="dvote-${esc(r.id)}">
+      <h2>🗳 Which one is best?</h2><p class="muted">${mine ? "Change it any time until Jaren reveals." : "Tap your favourite — you can't vote for your own."}</p>
+      <div class="dvp-grid">${sent.map((d, i) => {
+        const own = d.id === G.deviceId;
+        const on = mine === d.id;
+        return `<button class="${cls("dvp", on && "on", own && "own")}" data-action="draw-vote" data-rid="${esc(r.id)}" data-pid="${esc(d.id)}"${own ? " disabled" : ""} data-key="dvp-${esc(d.id)}">
+          <span class="dvp-n">${own ? "yours" : i + 1}</span>${drawingSvg(G, subDocId(r.id, d.id))}${on ? `<span class="dvp-tick">✓</span>` : ""}</button>`;
+      }).join("")}</div>
+      <small class="muted">${pr.cast} of ${pr.total} votes in</small>
+    </div>`;
+}
+
 function drawPhone(G, g) {
   const r = E.drawRound(g);
   const me = r && r.drawers.find((d) => d.id === G.deviceId);
+  if (r && r.voting) return drawVotePhone(G, r);
   if (me) {
-    if (isSent(G, r, me.id)) return `<div class="youup big">✓ Drawing sent!<small>The website judges as soon as everyone's in.</small></div><div class="mysub"><small>Your drawing</small>${drawingSvg(G, subDocId(r.id, me.id), "mine")}</div>`;
+    if (isSent(G, r, me.id)) return `<div class="youup big">✓ Drawing sent!<small>Then everyone votes for the best one.</small></div><div class="mysub"><small>Your drawing</small>${drawingSvg(G, subDocId(r.id, me.id), "mine")}</div>`;
     const key = `sub-${r.id}`;
     const ph = drawPhase(G, g, r);
     // The whole screen is the pad. Nothing to tap by mistake while it's on your head:
@@ -917,7 +954,16 @@ function drawPhone(G, g) {
   }
   const st = E.miniStanding(g);
   const tally = `<div class="ph-tally"><span class="team1">${esc(tn(G, "team1"))} <b>${bestPct(st, "team1")}</b></span><span>–</span><span class="team2"><b>${bestPct(st, "team2")}</b> ${esc(tn(G, "team2"))}</span></div>`;
-  if (r) return `<div class="ph-note">✏️ Everyone's drawing — you joined after this round started, so you're in the next one!</div>${tally}`;
+  if (r) {
+    // Joined (or came back) after the round started: still draw — it counts when it's sent.
+    const ph = drawPhase(G, g, r);
+    const key = `sub-${r.id}`;
+    return `<div class="drawfull stage-${ph.stage}" data-key="drawfull-${esc(r.id)}">
+      <div class="padbox" data-keep data-key="padbox-${esc(r.id)}"><canvas class="drawpad" data-pad="${esc(key)}"></canvas></div>
+      <div class="df-top">${ph.stage === "step" ? `Step ${ph.i + 1} of ${ph.total} · ${cd(ph.endsAt)}` : ph.stage === "done" ? "✋ Pencils down!" : "✏️ Blind drawing"}</div>
+      ${ph.stage === "done" ? `<div class="df-btns"><button class="btn primary holdbtn" data-hold="pad-submit"><span>Hold to send ✋</span></button></div>` : ""}
+    </div>`;
+  }
   const last = lastRound(g);
   let verdict = "";
   if (last && last.winner) {
@@ -928,8 +974,9 @@ function drawPhone(G, g) {
     const title = best && best.id === G.deviceId && last.winner !== "tie" ? "🏆 Your drawing won!"
       : last.winner === "tie" ? "🤝 It's a tie!"
       : last.winner === myTeam ? `🏆 ${esc(tn(G, last.winner))} won the round!` : `😤 ${esc(tn(G, last.winner))} won the round`;
-    const mine = i >= 0 ? `You came <b>${ordinal(i + 1)}</b> of ${ranked.length}${ranked[i].score != null ? ` — ${ranked[i].score}% match` : " (no drawing sent)"}` : "";
-    verdict = `<div class="ph-card verdict"><b>${title}</b><small>${best && best.score != null ? `Best drawing: ${esc(best.name)} ${best.score}%` : ""}${mine ? `<br>${mine}` : ""}</small></div>${drawBrowser(G, g, last)}`;
+    const vt = (n) => `${n} vote${n === 1 ? "" : "s"}`;
+    const mine = i >= 0 ? `You came <b>${ordinal(i + 1)}</b> of ${ranked.length}${ranked[i].score != null ? ` — ${vt(ranked[i].score)}` : " (no drawing sent)"}` : "";
+    verdict = `<div class="ph-card verdict"><b>${title}</b><small>${best && best.score != null ? `Best drawing: ${esc(best.name)} — ${vt(best.score)}` : ""}${mine ? `<br>${mine}` : ""}</small></div>${drawBrowser(G, g, last)}`;
   }
   return `${verdict || `<div class="ph-note">✏️ Get ready — everyone draws at once, right where you're sitting!</div>`}${tally}`;
 }
@@ -940,7 +987,8 @@ export function myDrawState(G) {
   const g = M.current ? E.miniById(G.S, M.current) : null;
   if (!isDraw(g) || g.status !== "active" || G.S.phase !== "minis") return null;
   const r = E.drawRound(g);
-  if (!r || !r.drawers.some((d) => d.id === G.deviceId)) return null;
+  // Anyone with a phone can draw, whether or not they were here when the round started.
+  if (!r || r.voting || !(G.me && E.TEAMS.includes(G.me.team))) return null;
   const ph = drawPhase(G, g, r);
   return { gid: g.id, rid: r.id, pid: G.deviceId, pad: `sub-${r.id}`, stage: ph.stage, i: ph.i, sent: isSent(G, r, G.deviceId) };
 }

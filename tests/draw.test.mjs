@@ -86,26 +86,38 @@ run("miniDrawRound", { id: g0.id });
 r = E.drawRound(game());
 eq(r.done, {}, "a fresh round starts with nobody done");
 for (const pid of ["h1", "h2", "w1", "w2"]) run("miniDrawSubmitted", { id: g0.id, matchId: r.id, pid });
-run("miniDrawJudge", { id: g0.id, matchId: r.id, scores: { h1: 55, h2: 31, w1: 87.4, w2: 12, g1: 99 } });
+// Nobody is scored by the website: the drawings go up with no names and everyone votes.
+run("miniDrawVoteOpen", { id: g0.id, matchId: r.id, sent: ["h1", "h2", "w1", "w2"] });
+ok(E.drawRound(game()).voting, "🗳 the vote is open");
+eq(E.drawVoteProgress(E.drawRound(game()), players), { cast: 0, total: 4, all: false }, "everyone who drew gets a vote (not the phone-less)");
+// Each vote is its own little document; the host's screen hands the lot over at the reveal.
+const votes = { h1: "w1", h2: "w1", w2: "w1", w1: "h2" };
+eq(E.drawVoteProgress({ ...E.drawRound(game()), votes }, players).all, true, "all four votes are in");
+eq(E.drawTally({ ...E.drawRound(game()), votes }), { h1: 0, h2: 1, w1: 3, w2: 0 }, "votes are counted");
+ok(!E.drawRound(game()).judged, "…and still nobody knows who drew what");
+run("miniDrawReveal", { id: g0.id, matchId: r.id, votes: { ...votes, zz: "h1" } }); // a vote from someone who isn't playing is dropped
 let done = game().matches.find((x) => x.id === r.id);
-eq(done.winner, "team2", "the best drawing (Emma, 87%) wins the round for her team");
-eq(E.drawRanking(done).map((d) => [d.name, d.score]), [["Emma", 87], ["Jake", 55], ["Sam", 31], ["Lily", 12]], "everyone ranked best to worst");
-eq(E.miniStanding(game()).sorted.map((e) => [e.name, e.score]), [["Emma", 87], ["Jake", 55], ["Sam", 31], ["Lily", 12]], "every drawing is a score in the standings");
-eq(E.miniStanding(game()).leader, "team2", "the best drawing of the night is leading it for her team");
-ok(E.ACTIONS.miniDrawJudge(st, { id: g0.id, matchId: r.id, scores: { h1: 100 } }, { now: 2000, questions: [], players }) === null, "a verdict can't be changed afterwards");
+eq(done.winner, "team2", "the most votes (Emma, 3) wins the round for her team");
+eq(E.drawRanking(done).map((d) => [d.name, d.score]), [["Emma", 3], ["Sam", 1], ["Jake", 0], ["Lily", 0]], "everyone ranked most votes first");
+eq(E.miniStanding(game()).sorted.map((e) => [e.name, e.score]), [["Emma", 3], ["Sam", 1], ["Jake", 0], ["Lily", 0]], "every drawing is a score in the standings");
+eq(E.miniStanding(game()).leader, "team2", "the most-voted drawing of the night is leading it for her team");
+eq(done.votes, { h1: "w1", h2: "w1", w2: "w1", w1: "h2" }, "only votes from people who are playing count");
+ok(E.ACTIONS.miniDrawReveal({ ...st, minis: { ...st.minis } }, { id: g0.id, matchId: r.id, votes: { h1: "h1" } }, { now: 2000, players }) === null, "…and nobody can vote for their own drawing");
+ok(E.ACTIONS.miniDrawReveal(st, { id: g0.id, matchId: r.id, votes }, { now: 2000, questions: [], players }) === null, "a verdict can't be changed afterwards");
 run("miniDrawRound", { id: g0.id });
 r = E.drawRound(game());
 eq(r.pic, "drawpic-b", "the next round uses the next picture");
 run("miniDrawSubmitted", { id: g0.id, matchId: r.id, pid: "h2" });
 run("miniDrawSubmitted", { id: g0.id, matchId: r.id, pid: "w2" });
-run("miniDrawJudge", { id: g0.id, matchId: r.id, scores: { h2: 64, w2: 64, h1: 99 } });
+run("miniDrawVoteOpen", { id: g0.id, matchId: r.id, sent: ["h2", "w2"] });
+run("miniDrawReveal", { id: g0.id, matchId: r.id, votes: { h1: "h2", w1: "w2" } });
 done = game().matches.find((x) => x.id === r.id);
-eq([done.winner, done.scores.h1], ["tie", null], "both teams share the best score → a tie (a drawing that wasn't sent scores nothing)");
+eq([done.winner, done.scores.h1], ["tie", null], "both teams got a vote → a tie (a drawing that wasn't sent scores nothing)");
 eq(E.drawRanking(done).slice(-2).map((d) => d.score), [null, null], "no drawing = bottom of the list");
 ok(!!E.ACTIONS.miniUpdate(st, { id: g0.id, patch: { type: "h2h" } }, { now: 1 }).error, "can't change the game type once it's started");
 // Undoing a judged round takes its scores back out of the standings
 {
-  const first = game().matches.find((x) => x.scores && x.scores.w1 === 87);
+  const first = game().matches.find((x) => x.scores && x.scores.w1 === 3);
   const back = E.ACTIONS.miniMatchRemove(st, { id: g0.id, matchId: first.id }, { now: 3000, players });
   eq(E.miniStanding({ ...game(), ...back.set.minis.list[0] }).sorted.filter((e) => e.roundId === first.id).length, 0, "↶ a round that's taken out takes its scores with it");
 }
@@ -120,7 +132,8 @@ ok(!!E.ACTIONS.miniUpdate(st, { id: g0.id, patch: { type: "h2h" } }, { now: 1 })
   const rr = E.drawRound(s3.minis.list[0]);
   r3("miniDrawSubmitted", { id, matchId: rr.id, pid: "h2" });
   r3("miniDrawSubmitted", { id, matchId: rr.id, pid: "w2" });
-  r3("miniDrawJudge", { id, matchId: rr.id, scores: { h2: 40, w2: 70 } });
+  r3("miniDrawVoteOpen", { id, matchId: rr.id, sent: ["h2", "w2"] });
+  r3("miniDrawReveal", { id, matchId: rr.id, votes: { h2: "w2", h1: "w2" } });
   eq(s3.scores.team1, 0, "no points while it's being played — it's scored like any Best overall game");
   r3("miniFinish", { id });
   eq([s3.scores.team2, s3.scores.team1, s3.minis.list[0].result.winner], [300, 0, "team2"], "the best drawing of the night wins the points for its team");
@@ -130,7 +143,8 @@ ok(!!E.ACTIONS.miniUpdate(st, { id: g0.id, patch: { type: "h2h" } }, { now: 1 })
   r3("miniDrawRound", { id });
   const r4 = E.drawRound(s3.minis.list[0]);
   r3("miniDrawSubmitted", { id, matchId: r4.id, pid: "h2" });
-  r3("miniDrawJudge", { id, matchId: r4.id, scores: { h2: 40 } });
+  r3("miniDrawVoteOpen", { id, matchId: r4.id, sent: ["h2"] });
+  r3("miniDrawReveal", { id, matchId: r4.id, votes: { w2: "h2" } });
   // Undo starting the whole game: back to not played yet, points handed back
   r3("miniReset", { id });
   eq([s3.minis.list[0].status, s3.minis.list[0].matches.length, s3.scores.team1, s3.minis.current], ["pending", 0, 0, null], "↶ Undo start: the game is back to not played yet, its points are taken back, and you're back at the games list");

@@ -16,11 +16,11 @@ export function renderHost(G) {
       <div class="hbrand">🎅 <span>Jaren's Control</span></div>
       <div class="hround">${esc(roundLabel(S))}</div>
       <div class="hspacer"></div>
-      <button class="hbtn" data-action="act" data-p='{"name":"undo","p":{}}'${last ? "" : " disabled"} title="Undo last score change (U)">↶ Undo${last ? ` <small>${esc(undoTip)}</small>` : ""}</button>
-      <button class="${cls("hbtn", G.soundOn && "on")}" data-action="toggle-sound" title="Sound on this screen (M)">${G.soundOn ? "🔊 Sound on" : "🔇 Sound off"}</button>
+      <button class="hbtn" data-action="act" data-p='{"name":"undo","p":{}}'${last ? "" : " disabled"} title="Undo the last score change">↶ Undo${last ? ` <small>${esc(undoTip)}</small>` : ""}</button>
+      <button class="${cls("hbtn", G.soundOn && "on")}" data-action="toggle-sound" title="Sound on this screen">${G.soundOn ? "🔊 Sound on" : "🔇 Sound off"}</button>
       <a class="hbtn" href="#/board" target="_blank" rel="noopener" title="Open the projector board in a new tab">📺 Board</a>
       <a class="hbtn" href="#/remote" target="_blank" rel="noopener" title="Open the host remote (answers + controls) on your phone">📱 Remote</a>
-      <button class="hbtn" data-action="fullscreen" title="Fullscreen (F)">⛶</button>
+      <button class="hbtn" data-action="fullscreen" title="Fullscreen">⛶</button>
       <button class="hbtn" data-action="drawer" data-p='{"tab":"game"}' title="Settings">⚙ Settings</button>
     </header>
     ${stage(G, { host: true, pick: true })}
@@ -48,7 +48,7 @@ export function drawer(G) {
   else body = helpTab();
   return `<div class="${cls("scrim", open && "open")}" data-action="drawer-close"></div>
   <aside class="${cls("drawer", open && "open")}" aria-hidden="${!open}"${open ? "" : " inert"}>
-    <div class="drawer-head"><span>⚙ Settings</span><button class="iconbtn" data-action="drawer-close" title="Close (Esc)">✕</button></div>
+    <div class="drawer-head"><span>⚙ Settings</span><button class="iconbtn" data-action="drawer-close" title="Close">✕</button></div>
     <nav class="tabs">${tabs.map(([k, l]) => `<button class="${cls("tab", tab === k && "on")}" data-action="drawer" data-p='{"tab":"${k}"}'>${l}</button>`).join("")}</nav>
     <div class="drawer-body">${body}</div>
   </aside>`;
@@ -77,6 +77,7 @@ function gameTab(G) {
       ${num("answerSeconds", "Answer time", st.answerSeconds, 3, 120, "After someone buzzes")}
       ${num("ddSeconds", "Daily Double", st.ddSeconds || 30, 5, 180, "The team has longer — it's their wager")}
       ${num("finalSeconds", "Final Jeopardy", st.finalSeconds, 10, 300, "Think time — 62 s is the song played twice")}
+      ${num("questionSeconds", "Question clock", st.questionSeconds === undefined ? 60 : st.questionSeconds, 0, 600, "A clock on the big screen from when a question goes up (0 = off). Nothing happens when it ends.")}
       ${num("buzzWindowSeconds", "Buzz-in window", st.buzzWindowSeconds, 0, 120, "0 = unlimited")}
       ${num("reboundSeconds", "Steal time", st.reboundSeconds || 30, 5, 120, "After a miss or time-out, the other team gets this long to buzz in")}
       ${num("readSeconds", "Auto-open buzzers", st.readSeconds, 0, 30, "0 = I'll open them")}
@@ -86,7 +87,7 @@ function gameTab(G) {
     ${toggle("autoRebound", "Auto-rebound", st.autoRebound, "After a miss, the other team can buzz in right away")}
     ${toggle("finalNeedsPositive", "Official Final Jeopardy rule", st.finalNeedsPositive, "Only teams above $0 can play Final")}
     ${toggle("playersRename", "Teams can rename themselves", st.playersRename !== false, "From their phones, until Jeopardy starts")}
-    ${toggle("announce", "Announce who's up out loud", st.announce !== false, "Mini games: the screen with 🔊 on reads the names aloud")}
+    ${toggle("teamBuzzers", "One buzzer per team", st.teamBuzzers, "Instead of everybody's phone: give each team's buzzer to one phone in Settings → Players. The awards that come from buzzing in aren't given.")}
   </section>
   <section class="sect"><h4>🌟 North Pole Awards <small>on the final-scores screen</small></h4>
     <div class="awlist">${E.AWARDS.map((a) => {
@@ -166,7 +167,11 @@ function playersTab(G) {
     return "";
   };
   const couples = Math.floor(G.P.filter((p) => E.pairNo(p) && !warn(p)).length / 2);
-  const on = (G.S.settings || E.DEFAULT_SETTINGS).pairUp !== false;
+  const st = G.S.settings || E.DEFAULT_SETTINGS;
+  const on = st.pairUp !== false;
+  const mode = E.teamMode(G.S);
+  const left = E.unpaired(G.P, G.S);
+  const buzzers = st.teamBuzzers;
   const body = E.TEAMS.map((t) => {
     const ps = G.P.filter((p) => p.team === t);
     return `<section class="sect"><h4><span class="dot ${t}"></span> ${esc(tn(G, t))} <small>(${ps.length})</small></h4>
@@ -177,6 +182,7 @@ function playersTab(G) {
           <input type="number" inputmode="numeric" min="1" max="99" value="${E.pairNo(p) || ""}" placeholder="–" aria-label="Couple number for ${esc(p.name)}" data-change="player-pair" data-id="${esc(p.id)}">
           <span class="ptag">${E.pairNo(p) ? esc(E.pairTag(p)) : "pair"}</span></label>
         <input value="${esc(p.name)}" maxlength="32" data-change="player-name" data-id="${esc(p.id)}" aria-label="Player name">
+        ${buzzers ? `<button class="${cls("btn sm bzpick", E.buzzerFor(G.S, t) === p.id && "on")}" data-action="act" data-p='${esc(JSON.stringify({ name: "setBuzzer", p: { team: t, pid: p.id } }))}' title="Give this phone the team's buzzer">🔔</button>` : ""}
         <button class="btn ghost sm" data-action="player-team" data-id="${esc(p.id)}" data-team="${E.otherTeam(t)}" title="Move to the other team">⇄</button>
         <button class="btn bad sm" data-action="player-remove" data-id="${esc(p.id)}" title="Remove (they can rejoin)">✕</button>
       </div>`;
@@ -186,26 +192,29 @@ function playersTab(G) {
     </section>`;
   }).join("");
   const bad = G.P.filter((p) => warn(p)).map((p) => `${esc(p.name)}: ${esc(warn(p))}`);
-  return `<section class="sect"><h4>💍 Couples</h4>
+  const modes = `<section class="sect"><h4>👫 Teams</h4>
+    <div class="modelist">${E.TEAM_MODES.map((m) => `<label class="${cls("moderow", mode === m.id && "on")}" data-key="tm-${m.id}">
+      <input type="radio" name="teammode" value="${m.id}"${mode === m.id ? " checked" : ""} data-change="team-mode">
+      <span><b>${esc(m.title)}</b><small>${esc(m.about)}</small></span></label>`).join("")}</div>
+    ${mode === "couples" ? "" : `<div class="btnrow"><button class="btn primary sm" data-action="shuffle-teams">🎲 Draw the teams${mode === "shuffle" ? " (couples together)" : ""}</button></div>
+      <small class="muted">Everyone signs up as a husband or a wife as usual — this draws who plays for which team once they're all in.${mode === "shuffle" ? " Mini games still put husbands against husbands and wives against wives." : ""}</small>`}
+  </section>`;
+  return modes + `<section class="sect"><h4>💍 Couples</h4>
     ${toggle("pairUp", "Couples face each other", on, "Head-to-head mini games put a couple against each other and summon them to the table together")}
     <p class="muted"><small>Number each couple: the ${esc(tn(G, "team1"))} half is <b>1a</b>, the ${esc(tn(G, "team2"))} half is <b>1b</b>, then 2a / 2b, and so on. ${couples ? `<b>${couples}</b> couple${couples === 1 ? "" : "s"} set up so far.` : "Nobody is paired up yet."}</small></p>
     ${bad.length ? `<div class="qstat warn"><b>Check these:</b><span>${bad.join(" · ")}</span></div>` : ""}
+    ${on && mode !== "random" && left.length ? `<div class="qstat warn"><b>${left.length} still to pair up</b><span>Nothing starts until everyone has a partner: ${left.slice(0, 8).map((p) => esc(p.name)).join(", ")}${left.length > 8 ? "…" : ""}</span></div>` : ""}
   </section>${body}<small class="muted">Players can't change their own name or team — fix it here and their phone updates instantly. People you add by hand can be drawn for mini games too.</small>`;
 }
 
 function helpTab() {
-  const keys = [["Space / Enter", "Do the highlighted (gold) step"], ["1 / 2 / T", "Mini game matchup: left team won / right team won / tie"], ["K", "Mini game: start / stop the timer"], ["C", "Correct"], ["W", "Wrong"], ["S", "Skip — no penalty"],
-    ["N", "Nobody knows — reveal answer"], ["P", "Pause buzzers"], ["R", "Show answer"], ["U", "Undo last score change"],
-    ["M", "Sound on/off"], ["F", "Fullscreen"], ["Esc", "Close panels"]];
-  return `<section class="sect"><h4>Keyboard shortcuts</h4>
-    <div class="keys">${keys.map(([k, d]) => `<div><kbd>${k}</kbd><span>${d}</span></div>`).join("")}</div></section>
-  <section class="sect"><h4>Running the game</h4>
+  return `<section class="sect"><h4>Running the game</h4>
     <ol class="howto">
-      <li>Put <b>this screen</b> (or 📺 Board) on the projector. Turn 🔊 sound on for whichever screen has speakers.</li>
-      <li>This host screen and <b>📱 Remote</b> are the same private view — open it on your phone or laptop. It shows the answer for each question and has every control; put <b>📺 Board</b> on the projector.</li>
-      <li>Players scan the QR code in the lobby, join a team and enable their mic.</li>
+      <li>Put <b>📺 Board</b> on the projector — that's the screen the sound comes out of. Turn 🔊 on there once (browsers need one tap).</li>
+      <li>This host screen and <b>📱 Remote</b> are the same private view: the answers and every control. Keep them to yourself.</li>
+      <li>Players scan the QR code in the lobby and join a team. Pair the couples up in <b>Players</b>.</li>
       <li><b>Mini games</b> (optional) come first: set them up in the Mini games tab. Their points carry into Jeopardy.</li>
-      <li>Just follow the gold button. It always shows the next step.</li>
+      <li>Just follow the gold button. It always shows the next step — everything is a tap, there's nothing to remember.</li>
     </ol></section>`;
 }
 

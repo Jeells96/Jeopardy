@@ -202,7 +202,7 @@ This 1823 poem begins 'Twas the night before Christmas | A Visit from St. Nichol
   await page.click('.lib-top a[href="#/admin"]');
   await page.waitForSelector(".remote");
   ok((await page.textContent(".r-status")).includes("questions"), "back on the host screen the lobby sees the questions");
-  await page.keyboard.press("Space");
+  await page.locator(".r-buttons .btn.primary").first().click();
   await until(page, () => window.__G.S.phase === "board");
   eq(await page.$$eval(".r-cat", (e) => e.map((x) => x.textContent)), ["Christmas Carols", "Christmas Movies", "History", "Festive Food & Drink"], "the board shows the library's categories in order");
   await shot(page, "l08-board");

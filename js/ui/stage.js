@@ -44,6 +44,16 @@ export function stage(G, opts = {}) {
   </div>`;
 }
 
+// A minute on the clock from the moment a question goes up — nothing happens when it
+// runs out, it just keeps everyone moving.
+function questionClock(G, c) {
+  const secs = (G.S.settings || {}).questionSeconds;
+  if (!secs || !c || !c.pickedAt) return "";
+  const until = c.pickedAt + secs * 1000;
+  if (G.now() > until) return `<div class="qclock up">⏱ 0:00</div>`;
+  return `<div class="qclock"><span class="cd" data-deadline="${until}" data-format="ms"></span></div>`;
+}
+
 function stageTop(G) {
   const S = G.S;
   const showCtrl = (S.phase === "board" || S.phase === "clue") && S.control;
@@ -102,7 +112,10 @@ export function grid(G, opts = {}) {
   const rows = Math.max(...cats.map((c) => c.clues.length));
   const fill = S.sfx && S.sfx.sound === "fill" && G.now() - S.sfx.at < 3500;
   let i = 0;
-  let html = `<div class="jgrid${fill ? " filling" : ""}" style="--cols:${cats.length};--rows:${rows}" data-key="grid-${S.gameId}-${S.round}">`;
+  const turn = S.phase === "board" && S.control
+    ? `<div class="pickturn ${S.control}" data-key="pickturn-${S.control}">🎁 <b>${esc(tn(G, S.control))}</b> ${verb(tn(G, S.control), "picks", "pick")}</div>`
+    : "";
+  let html = turn + `<div class="jgrid${fill ? " filling" : ""}" style="--cols:${cats.length};--rows:${rows}" data-key="grid-${S.gameId}-${S.round}">`;
   for (const c of cats) html += `<div class="jcat"><span>${esc(c.name)}</span></div>`;
   for (let r = 0; r < rows; r++) {
     for (const c of cats) {
@@ -154,6 +167,13 @@ export function timerLights(deadline, totalMs) {
 function clueStatus(G, c, q) {
   const S = G.S;
   const set = S.settings || {};
+  const qc = questionClock(G, c);
+  if (qc && c.stage !== "done") return qc + clueStatusInner(G, c, q);
+  return clueStatusInner(G, c, q);
+}
+function clueStatusInner(G, c, q) {
+  const S = G.S;
+  const set = S.settings || {};
   if (c.stage === "reading") {
     const auto = set.readSeconds > 0 ? ` <span class="cd" data-deadline="${c.pickedAt + set.readSeconds * 1000}" data-format="s"></span>` : "";
     return `<div class="status status--wait">Get ready to buzz…${auto}</div>`;
@@ -161,8 +181,8 @@ function clueStatus(G, c, q) {
   if (c.stage === "open" && G.now() < c.openedAt) return `<div class="status status--wait">Get ready…</div>`;
   if (c.stage === "open") {
     const until = E.buzzDeadline(c, set);
-    const win = until ? timerLights(until, until - c.openedAt) : "";
-    const reb = c.blocked.length ? `<div class="status-sub">${esc(tn(G, E.otherTeam(c.blocked[0])))} can steal it!</div>` : "";
+    const win = until ? `<div class="status-sub bigcd"><span class="cd" data-deadline="${until}" data-format="s"></span> to buzz in</div>${timerLights(until, until - c.openedAt)}` : "";
+    const reb = c.blocked.length ? `<div class="status-sub steal ${E.otherTeam(c.blocked[0])}">${esc(tn(G, E.otherTeam(c.blocked[0])))} can steal it!</div>` : "";
     return `<div class="status status--open">🔔 BUZZERS OPEN</div>${reb}${win}`;
   }
   if (c.stage === "paused") return `<div class="status status--wait">Buzzers paused</div>`;
@@ -170,12 +190,10 @@ function clueStatus(G, c, q) {
     const L = c.locked;
     const total = E.answerMs(c, set);
     const key = E.lockKey(c);
-    const sp = G.spoken && G.spoken.key === key && G.spoken.text ? `<div class="heard">✍️ “${esc(G.spoken.text)}”</div>` : "";
     const tu = c.timeUp === key ? `<div class="status-sub timeup">⏰ Time's up! — Jaren's call</div>` : "";
-    const who = c.dd ? `${esc(tn(G, L.team))}` : `${esc(L.name)} <small>${esc(tn(G, L.team))}</small>`;
-    const done = c.submitted === key ? `<div class="status-sub">✓ Answer in</div>` : "";
+    const who = c.dd ? `${esc(tn(G, L.team))}` : `${esc(L.name)}`;
     const fast = !c.dd && Number.isFinite(L.ms) ? `<div class="status-sub">⚡ ${(L.ms / 1000).toFixed(2)}s</div>` : "";
-    return `<div class="answerer ${L.team}">${who}</div>${fast}${c.timeUp === key || c.submitted === key ? "" : timerLights(L.at + total, total)}${tu}${done}${sp}`;
+    return `<div class="buzzed ${L.team}">🔔 ${esc(tn(G, L.team))}</div><div class="answerer ${L.team}">${who}</div>${fast}${c.timeUp === key ? "" : timerLights(L.at + total, total)}${tu}`;
   }
   if (c.stage === "done") {
     let banner = "";

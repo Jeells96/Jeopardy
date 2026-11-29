@@ -16,18 +16,23 @@ laptop) with the answer key and every control. Finish with an **ugly sweater vot
 2. **You:** open the site, tap **Host login**, enter **2325**. Host and Remote are the same
    private screen: the answer to every question, who's buzzed, wagers, and all the
    buttons. Keep it to yourself and host from anywhere in the room.
-3. **Sound:** every screen plays every sound — the board, your host screen and all the
-   players' phones. Sound is on by default; 🔊/🔇 turns it off on one screen, and a refresh
-   turns it back on. Browsers need one tap on a page before it can make sound, so tap the
+3. **Sound:** the **board screens make the noise** — a room full of phones all playing the
+   same sound is a mess, so sound starts **on for 📺 Board and off everywhere else**. Any
+   screen can turn it on or off for itself with 🔊/🔇 (open the board on two TVs and both
+   play, in sync). Browsers need one tap on a page before it can make sound, so tap the
    board once (it shows **👆 Tap to start sound** until you do).
 4. **Players** scan the QR code on the lobby screen, type their name, pick **Husbands**
-   or **Wives** and tap **Join & turn on sound** (one tap joins and starts their phone's
+   or **Wives** and tap **Join the game 🎄** (their phone stays quiet — the board does the
    sound). (A team can rename itself from a phone.) A first name on its own is fine —
    **unless someone already has it**: then their phone says "🎅 Santa already has someone
    called Mike on his list" and they can't join until they add a last name or an initial
    ("Mike B."), so nobody is confused when the board says who buzzed in.
-5. **Follow the gold button.** It always shows the next step (keyboard: **Space**):
-   mini games first if you've set any up, then Jeopardy.
+5. **Pair everyone up** (if you're playing Husbands vs Wives): in **⚙ Settings → Players**
+   give each couple a number — 1a / 1b, 2a / 2b — so head-to-head games put husband against
+   wife. The gold button **won't start a game until everyone is paired**; it tells you how
+   many are left.
+6. **Follow the gold button.** It always shows the next step: mini games first if you've set
+   any up, then Jeopardy.
 
 **Practice first:** ⚙ Settings → Questions → **🧪 Put the test game on the board** loads a
 one-category, non-Christmas game (plus a multiple-choice Final) so you can try every
@@ -45,14 +50,14 @@ points go straight onto the team's score and carry into Jeopardy.
 
 | Type | How it plays | What you do |
 |---|---|---|
-| ⚔️ **Head-to-head** | One husband faces one wife each round | Tap who won (keys **1** / **2**, **T** for a tie) |
+| ⚔️ **Head-to-head** | One husband faces one wife each round | Tap who won (or tie) |
 | 🏅 **Best overall** | Everyone takes a turn; best single score wins it for their team | Type each score and press Enter |
-| 🏆 **Everyone at once** | The whole room plays at the same time — no draws, no scores | Tap who won (keys **1** / **2**, **T** for a tie) |
-| ✏️ **Blind drawing** | Everyone draws at once and the website scores every drawing; scored like Best overall | Nothing — it scores itself |
+| 🏆 **Everyone at once** | The whole room plays at the same time — no draws, no scores | Tap who won |
+| ✏️ **Blind drawing** | Everyone draws at once and **the room votes** for the best one; scored like Best overall | Put the drawings up, then reveal the vote |
 
-- **Who's up next?** Press the gold button and the big screen shuffles through the names,
-  lands on the pick with a drum-roll, and **says it out loud** ("Up next: Jake versus
-  Sarah!"). The picked players' phones buzz with **You're up!**
+- **Who's up next?** Press the gold button and the big screen shuffles through the names and
+  lands on the pick with a drum-roll — big enough to read from across the room. The picked
+  players' phones buzz with **You're up!**
 - **Fair rotation:** a player leaves the "still to play" pool the moment they're picked (a
   re-draw puts them back), so nobody is drawn twice until everyone on their team has had a
   go, and the shuffle only shows names still in the pool. Across the night, people who
@@ -71,16 +76,24 @@ points go straight onto the team's score and carry into Jeopardy.
   list, so it's only in one place. If two people share the top score, it's a tie and you
   draw for it the same way. It all lands in the same **🎟 Scratch-its to hand out** list in
   your controls at the end of the night.
+- **🏁 It finishes itself:** once **everybody has had their turn** and there's nothing left
+  being played, the game finishes on its own and the points go out — no last button to press.
+  (↶ **Undo** re-opens it if you want one more round.) Blind Drawing and **Everyone at once**
+  games don't do this; you say when they're done.
 - **⏱ Played against the clock?** Tick **⏱ Timer** on the game in Settings → Mini games and
   type the seconds (it shows you the time, e.g. `0:45`). **You** start it: your controls get
-  **⏱ Start the timer (0:45)** (keyboard **K**). The countdown then shows big on the
+  **⏱ Start the timer (0:45)**. The countdown then shows big on the
   projector and on **every phone**, all off the same clock — so however many tables are
-  playing, they're all playing to the **one timer**. When it runs out, the **horn sounds on
-  every screen at the same moment** and everything says **📣 TIME'S UP!**. **⏹ Stop** cancels
+  playing, they're all playing to the **one timer**. When it runs out, the **same buzzer as a wrong
+  Jeopardy answer sounds on every board screen at the same moment** and everything says
+  **📣 TIME'S UP!**. **⏹ Stop** cancels
   it, **↻ Restart** puts it back on for the next pair, and the clock clears itself when the
   game finishes. (Blind drawing doesn't use it — it has its own step clock.)
 - **Points:** head-to-head games can give the points to the team that wins the game, or
-  *for every matchup win*. Best-overall games can be highest-wins or lowest-wins (fastest
+  *for every matchup win* (100 a matchup, five matchups won, 500 points). Change how a game
+  is scored **in the middle of it** and the scores are **settled up** right away — the points
+  already given are compared with what the new rule says and the difference goes on the board
+  ("scoring changed"), so you never have to reset the game to fix it. Best-overall games can be highest-wins or lowest-wins (fastest
   time), with a unit like "seconds" — and the points go to the team **the overall winner
   plays for**.
 - **Finishing:** the game suggests the winner from what you tracked; you can overrule it,
@@ -92,18 +105,29 @@ points go straight onto the team's score and carry into Jeopardy.
   a game to hand its points back.
 - **No phone?** Add people by hand in **Settings → Players** (first and last name) — they're
   drawn like anyone else.
-- **💍 Couples play each other:** in **Settings → Players**, give each couple a number — the
-  husband is **1a**, his wife **1b**, then 2a / 2b, and so on (the box in front of each name).
+- **👫 How the teams are made up:** at the top of **Settings → Players**, pick one of three:
+  - **💍 Husbands vs Wives** (default) — people pick their own side when they join, and the
+    couples face each other in the mini games.
+  - **🎲 Shuffle the teams (couples stay together)** — everyone joins, then you tap
+    **🎲 Draw the teams** and the website deals out two mixed teams, keeping each couple on
+    the **same** team. Head-to-head mini games are then **men against men and women against
+    women**.
+  - **🔀 Completely random** — two random teams, no couples, no pairing: anyone can be drawn
+    against anyone.
+- **💍 Pairing people up:** in **Settings → Players**, give each couple a number — the husband
+  is **1a**, his wife **1b**, then 2a / 2b, and so on (the box in front of each name).
   Head-to-head games then draw a **couple** each time: pick one of them and their other half
   is the other side, and they're summoned to the same table together. 🎲 re-drawing one half
-  brings their partner along. Anyone who came on their own is still drawn, against whoever
-  is free, and the Players tab flags a number that's missing its other half. Switch it off
-  with **Couples face each other** at the top of the Players tab.
+  brings their partner along. The Players tab shows **"4 still to pair up"** until they all
+  have a number, and **nothing starts** — no mini game, no Jeopardy — until they do, so you
+  can't get halfway through the night and find two people were never matched. Playing with
+  someone who came on their own? Switch the gate off with **Couples face each other** at the
+  top of the Players tab and they're drawn against whoever is free.
 - **⏩ Two tables at once (to get through the games faster):** every head-to-head and
   best-overall game has a **⏩ Two tables at once** tick box in Settings → Mini games — that's
   where you say a game is played at more than one table. Ticked, it runs at **both tables at
   the same time**: one draw puts a different matchup (or player) at every table — nobody is
-  drawn for two tables — and the board, the phones and the announcer tell everyone which
+  drawn for two tables — and the board and the phones tell everyone which
   table they're summoned to, with a different Christmas summons every time. Your controls
   show a row per table: tap who won (or type the score) for each table as it finishes, then
   **🎲 Draw for [table]** refills just that table. 🎲 re-draws a table; ✏️ lets you swap a
@@ -116,7 +140,7 @@ points go straight onto the team's score and carry into Jeopardy.
 
 ### ✏️ Blind Drawing
 Add it from **Settings → Mini games → ideas** — it's a once-a-night game, so there can only
-be one. The website scores every drawing 0–100% and the **best drawing of the night wins the
+be one. **The room votes** for the best drawing and the one with the most votes **wins the
 points for its team**, scored like a Best overall game.
 1. **Pick the pictures:** under the game, tap **🎄 Ready-made drawings** and choose from 10
    Christmas pictures (snowman, gingerbread man, Santa, reindeer, decorated Christmas tree,
@@ -140,17 +164,22 @@ points for its team**, scored like a Best overall game.
    sent**. (Nothing is sent while they draw, so nothing lags; each drawing is saved on its
    own, so 30 phones sending at once never clash.) The big screen ticks off each drawing as
    it comes in.
-4. **The website judges** every drawing as soon as they're all in — position, size, rotation
-   and mirror image don't matter, and a few stray lines are forgiven. The big screen shows
-   **the picture, the winner and last place** side by side with a % match, and the tally
-   underneath is each team's **best drawing so far**. Each phone says how that player did ("You came 2nd
-   of 9"), shows their own drawing, and has the **full leaderboard** — tap anyone to see
-   their drawing (or the original picture). **⏭ Judge now** judges straight away if someone
-   never sends (no drawing = last).
+4. **The room votes — no names.** Tap **🗳 Vote on the drawings** and every drawing goes up
+   on the big screen, **numbered, with nobody's name on it**, and the same grid appears on
+   every phone. Everyone taps the one they think is best; **you can't vote for your own**
+   (yours is greyed out), and you can change your mind until the votes are in. Your controls
+   count them in ("**18** of **22**"). Then tap **🏆 Reveal the winner**: the names go on, and
+   the big screen shows **the picture, the winner and last place** side by side with the votes
+   each one got. The tally underneath is each team's **best drawing so far**. Each phone says
+   how that player did ("You came 2nd of 9"), shows their own drawing, and has the **full
+   leaderboard** — tap anyone to see their drawing (or the original picture). (Each vote is
+   saved on its own, so 30 phones voting at once never clash.)
 5. **Another round** uses the next picture, or **🏁 Finish game**: the points go to the team
    with the **best drawing of the night**.
 - **↶ Undo round** throws a round away as if it never started (the same picture comes up next).
 - Only players with a phone draw; anyone who joins before you tap Start draws too.
+- **A phone that wouldn't draw?** The pad now follows **touch** as well as pointer events, so
+  the older phones that used to end up with a blank pad can draw too.
 
 ### Team names
 Teams start as **Husbands** and **Wives**. Until Jeopardy starts, anyone on a team can tap
@@ -164,8 +193,9 @@ switch off phone renaming there too.
 **The board**
 - One Jeopardy round ($100–$500) + **Final Jeopardy**. (There's no Double Jeopardy round —
   older sets that had one keep those questions in a separate "– extra categories" set.)
-- **Board control:** the team that answered correctly picks next (shown on the board and
-  phones). While a team picks, **every phone shows what's left on the board** ("🎁 Still under
+- **Board control:** the team that answered correctly picks next, and the board says so in a
+  **big banner above the grid** — "🎁 Husbands pick next" — in that team's colour, with the
+  same badge on every phone. While a team picks, **every phone shows what's left on the board** ("🎁 Still under
   the tree — 12 questions"), so nobody has to squint at the TV to choose (Daily Doubles stay
   hidden, of course).
 - **Scores float up** ("+$200" / "−$100") from the podiums and from every phone's score
@@ -181,8 +211,16 @@ switch off phone renaming there too.
   then locks it in; with no host screen open, the buzzing phone does it.)
 - **Pressing too soon** — while the question is read, or before the buzzer turns green —
   locks you out for a quarter second, like the real show.
-- The board, Jaren and the phones show **reaction times** to the hundredth of a second
-  ("⚡ Amy 0.21s · Bob 0.27s"), so everyone can see it was fair.
+- **Who got in first is impossible to miss:** the board puts up a big banner in the buzzing
+  team's colour — **🔔 Wives**, with the player's name underneath — and holds it there while
+  they answer. The board, Jaren and the phones also show **reaction times** to the hundredth
+  of a second ("⚡ Amy 0.21s · Bob 0.27s"), so everyone can see it was fair.
+- **🔔 One buzzer per team (optional):** ⚙ Settings → Game → **One buzzer per team**. Pick
+  which phone holds each team's buzzer (🔔 next to a name in Settings → Players) and only
+  those **two phones** can buzz — everyone else's phone says "🔔 Liz has your team's buzzer"
+  and is just a scoreboard. With this on, the awards that are really about buzzing (Head
+  Elf, Fastest Reindeer, Christmas Bonus, Naughty List) aren't given — they'd only ever go to
+  the two people holding the buzzers.
 - Built for a crowd: every press is its own little record, so 30 phones buzzing at once
   never get in each other's way.
 - The buzzer locks for everyone once it's decided. Each team's phones show a
@@ -193,7 +231,13 @@ switch off phone renaming there too.
   "🥶 Amy missed" for her teammates, and "🎁 Amy missed — your turn to steal it!" for the
   other team.
 - Optional **buzz-in window** (nobody buzzes in time → answer revealed) and optional
-  **auto-open** of buzzers after a reading delay.
+  **auto-open** of buzzers after a reading delay. When the window is running, the
+  **countdown is on the board and on every phone** (0:30, 0:29…) so the room can see the
+  clock running down on a question nobody wants.
+- **⏲ A 60-second clock on every question.** From the moment a question goes up, the board
+  shows a countdown in the corner. **Nothing happens when it hits zero** — it's just there so
+  a question doesn't quietly eat five minutes. Change it (or switch it off with 0) in
+  ⚙ Settings → Game → Timers → **Question clock**.
 - Phones buzz on touch-down for speed, vibrate when buzzers open / when you're up, and
   stay awake during the game.
 - **Lost connection?** A screen that can't reach the game shows "❄️ Lost the signal to the
@@ -201,16 +245,17 @@ switch off phone renaming there too.
   "🎄 Back online" when it is, so nobody buzzes into the void without knowing.
 
 **Answering**
-- **Typed answers:** whoever wins the buzz gets a text box, already open and ready to
-  type. Their answer appears on the board and your screen says whether it matches. You tap
-  Correct / Wrong / Skip.
+- **Say it out loud.** Nobody types an answer — whoever wins the buzz says it to the room
+  ("🎉 You're up! Say it out loud — Jaren is listening") and **you** tap Correct / Wrong /
+  Skip. The answer key is on your screen. (Multiple choice is the one exception: those are
+  tapped on the phone and scored automatically.)
 - **Multiple choice:** every phone shows the options along with the question (nobody has to
   look at the TV). Whoever buzzes in taps an option and it's scored automatically. A wrong
   option is crossed off for the rebound team. Questions can have **2, 3 or 4 options** (one
   right answer plus 1–3 wrong ones), and the options are always put in a **random order** when
   the questions go on the board, so the right answer isn't always first (or anywhere in
   particular). With 3 options the third sits centred under the other two.
-- **🎁 Take away a wrong answer** (key **H**) — a 50/50 for the room. Tap it and the game
+- **🎁 Take away a wrong answer** — a 50/50 for the room. Tap it and the game
   crosses off one **wrong** option at random, on the board and on every phone; it can't be
   tapped any more. Tap it again for another, down to the **last two** (the right answer is
   never taken, and the button disappears at two). It's there while the question is read,
@@ -257,17 +302,17 @@ switch off phone renaming there too.
 - Winner screen with confetti.
 
 **Host tools**
-- **Picked the wrong question?** **↩ Oops — wrong question, put it back** (key **B**) puts it
+- **Picked the wrong question?** **↩ Oops — wrong question, put it back** puts it
   straight back on the board, unplayed — while it's being read, on the Daily Double screen,
   with the buzzers open, even while someone's answering. It's there right up until the
   question changes a score; anyone who buzzed can buzz again when it comes back up.
-- **Undo** the last score change (U), adjust any score from its podium, switch who picks,
+- **Undo** the last score change, adjust any score from its podium, switch who picks,
   jump to Final, new game.
 - Rename or move players between teams (their phone updates instantly) or remove them —
   a removed player's phone is released and has to enter a name again to rejoin.
-- Keyboard: Space next step · C correct · W wrong · S skip · N nobody · P pause buzzers ·
-  R show answer · B put the question back · H take away a wrong answer · K mini-game timer ·
-  U undo · M sound · F fullscreen · Esc close.
+- **Every control is a button.** There are no keyboard shortcuts to remember — host the
+  whole night with your thumb. (Esc still closes a panel, and on a player's phone the space
+  bar buzzes.)
 
 **🌟 The North Pole Awards (on the final-scores screen)**
 - Under the winner, the board reveals the awards one after another, each on a gift tag with a
@@ -275,8 +320,9 @@ switch off phone renaming there too.
   🧝 **Head Elf** (most right answers), 🦌 **Fastest Reindeer** (quickest winning buzz),
   💰 **Christmas Bonus** (most money won), 🏆 **North Pole Champ** (most mini-game wins),
   🎨 **Santa's Sketch Artist** (best Blind Drawing), 🪨 **Naughty List** (a lump of coal for
-  the most wrong or unanswered questions — buzzing in and running out of time counts), and
-  🧶 **Ugliest Sweater** once the vote is done. An award only appears if someone earned it
+  the most wrong or unanswered questions — buzzing in and running out of time counts),
+  😤 **Sore Loser** (lost the most mini games — every head-to-head they lost, and every Best
+  overall round their team didn't win), and 🧶 **Ugliest Sweater** once the vote is done. An award only appears if someone earned it
   (and not when more than three people tie). **One person can win several** — being the Head
   Elf doesn't rule you out of the Christmas Bonus or anything else.
 - **Pick which awards you're giving:** ⚙ Settings → Game → **🌟 North Pole Awards** has a tick
@@ -373,7 +419,9 @@ Questions live in Firestore under `state/set-*`, which the existing rules alread
 
 ## 🔊 Sound effects
 
-Every screen with 🔊 on plays every sound, **in sync**: each sound is scheduled for the same
+**Sound starts on for 📺 Board and off everywhere else** — one room, one set of speakers —
+and any screen can switch it with 🔊/🔇. Every screen with 🔊 on plays every sound, **in
+sync**: each sound is scheduled for the same
 moment by the shared clock (0.65 s after it happens, so every screen has heard about it), and
 each device takes its own speaker delay into account. The Final Jeopardy music is lined up
 with the Final timer the same way. (A Bluetooth speaker can still add its own small delay.)
@@ -394,7 +442,10 @@ sound):
 | Winner announced | `winner.mp3` |
 | Mini games: drawing who's up next (~2 s) | `up-next.mp3` |
 | Mini games: a team wins a mini game | `mini-game-win.mp3` |
-| Mini games: the game clock runs out | `horn.mp3` |
+
+Awarding points **inside** a mini game (tapping who won a matchup, typing a score) makes no
+sound at all — only finishing the whole game does. A timed game's clock running out plays
+`wrong.mp3`, the same buzzer as a wrong Jeopardy answer.
 
 > The official *Jeopardy!* sounds and music are copyrighted and aren't included. Use audio
 > you have the rights to use.
@@ -454,9 +505,9 @@ Static site, no build step. Firebase and SheetJS load from CDNs.
 |---|---|
 | `js/engine.js` | Pure game rules — every action is `(state, params) → changes` |
 | `js/data.js` | Firestore I/O; runs engine actions inside transactions; server-clock sync |
-| `js/app.js` | Routing, live subscriptions, rendering, actions, automations, sounds, typed answers |
+| `js/app.js` | Routing, live subscriptions, rendering, actions, automations, sounds |
 | `js/summons.js` | Christmas summon lines for mini games played at several tables |
-| `js/draw.js` | Blind Drawing: drawing pad, storage format and the shape judge |
+| `js/draw.js` | Blind Drawing: drawing pad (pointer **and** touch), storage format, shape scoring |
 | `js/pictures.js` | The 10 ready-made Christmas pictures, step by step |
 | `js/ui/*.js` | Screens: `stage` (show display), `host`, `dock` (next-step logic), `remote`, `player`, `join`, `minis` (all mini-game screens), `team` (phone renaming) |
 | `js/bank.js` | Question library logic: paste parser, checks, search, repeats, export |
@@ -483,7 +534,7 @@ node tests/e2e-minis.js [shots]   # Husbands vs Wives night: mini games → Jeop
 node tests/e2e-library.js [shots] # question library: paste, edit, search, lock, load into the game
 node tests/e2e-extras.js [shots]  # test game, mini-game tables, multiple-choice Final
 node tests/draw.test.mjs          # Blind Drawing: the shape judge and its rules
-node tests/e2e-draw.js [shots]    # Blind Drawing: everyone draws at once, verdict, undo
+node tests/e2e-draw.js [shots]    # Blind Drawing: everyone draws at once, the room votes, undo
 node tests/e2e-30.js [shots]      # 30 phones: fair buzzing on a slow network, sync, 30-person drawing
 node tests/e2e-crowd.js [shots]   # 34 players with long names: every screen that lists players fits
 node tests/e2e-update.js          # open screens reload onto a new deploy (not mid-typing)
@@ -494,5 +545,6 @@ node tests/e2e-ux.js [shots]      # name-taken warning, board on phones, who mis
 #   PORT=8124 node /tmp/site/tests/server.js &  then  URL=http://localhost:8124/ node tests/e2e-update.js
 ```
 
-Firestore layout: `state/game` (the whole game, incl. the sweater vote), `state/spoken` (typed answer),
-`state/clock-*` (clock sync), `questions/*`, `players/*`, `buzzes/*`.
+Firestore layout: `state/game` (the whole game, incl. the sweater vote), `state/draw-*` (one
+drawing each), `state/drawvote-*` (one vote each), `state/clock-*` (clock sync), `questions/*`,
+`players/*`, `buzzes/*`.

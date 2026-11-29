@@ -119,12 +119,13 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   }
   await until(board, () => document.querySelector(".sound-btn")?.textContent.includes("Sound on"));
   ok(true, "the board has a clear sound on/off button");
-  ok(await P.Jen.evaluate(async () => window.__G.soundOn === true && !(await import("/js/sounds.js")).blocked()), "tapping Join also turned the phone's sound on");
+  ok(await P.Jen.evaluate(() => window.__G.soundOn === false), "phones stay quiet — the sound comes out of the big screen");
   await P.Jen.click(".ph-sound");
-  await until(P.Jen, () => window.__G.soundOn === false);
+  await until(P.Jen, () => window.__G.soundOn === true);
+  ok(true, "…unless someone turns their own sound on");
   await P.Jen.reload();
   await P.Jen.waitForSelector(".phone");
-  ok(await P.Jen.evaluate(() => window.__G.soundOn === true), "turning it off isn't remembered — a refresh turns sound back on");
+  ok(await P.Jen.evaluate(() => window.__G.soundOn === false), "a refresh goes back to quiet");
   await host.click('.r-tools [data-action="drawer"]');
   await host.click('.tab:has-text("Mini games")');
   ok(!(await host.$('[data-change="mini-tables"]')) && !(await host.$('select[data-f="table"]')), "tables aren't in the mini game settings");
@@ -151,6 +152,7 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   for (const [n, t] of [["Ann", "team1"], ["Bo", "team2"]]) await host.evaluate(async ([n, t]) => { const D = await import("/js/data.js"); await D.addPlayer(n, t); }, [n, t]);
   await until(host, () => window.__G.P.length === 4);
   const id = await host.evaluate(() => window.__G.S.minis.list[0].id);
+  await act(host, "setSettings", { patch: { pairUp: false } }); // this lot aren't couples
   await act(host, "miniPlay", { id });
   // tables are added/removed right next to the "who's up first" button
   await until(host, () => !!document.querySelector('.tablectl [data-key="tb-add"]'));
@@ -167,7 +169,7 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   await shot(host, "x01-host-tables");
   await until(host, () => (document.querySelector(".r-buttons") || {}).textContent?.includes("Draw for all 2 tables"));
   ok(true, "host's button draws for every table at once");
-  await host.keyboard.press("Space");
+  await host.locator(".r-buttons .btn.primary, .dock-buttons .btn.primary").first().click();
   await until(host, () => !!document.querySelector(".trow .spin.hspin.spinning"), null, 3000);
   ok(true, "the host's screen shuffles the names too");
   await until(board, () => document.querySelectorAll(".tcard .tc-sum").length === 2, null, 5000);
@@ -197,7 +199,7 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   await host.locator(`.trow:has-text("Jen") .btn.t1`).click();
   await until(host, () => (document.querySelector(".r-buttons") || {}).textContent?.includes("Draw for"));
   ok((await host.evaluate(() => window.__G.S.minis.list[0].matches.filter((m) => !m.winner).length)) === 1, "the other table keeps playing");
-  await host.keyboard.press("Space");
+  await host.locator(".r-buttons .btn.primary, .dock-buttons .btn.primary").first().click();
   await until(host, () => window.__G.S.minis.list[0].matches.filter((m) => !m.winner).length === 2);
   ok(true, "the next draw fills only the free table");
   await act(host, "miniFinish", { id, winner: "team1" });
@@ -216,7 +218,7 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   await act(host, "openBuzzers");
   await until(P.Jen, () => !!document.querySelector(".buzz.live"));
   await P.Jen.dispatchEvent('[data-action="buzz"]', "pointerdown");
-  await until(P.Jen, () => !!document.getElementById("typed-answer"));
+  await until(P.Jen, () => document.body.innerText.includes("You're up"));
   const lateKey = await host.evaluate(async () => (await import("/js/engine.js")).lockKey(window.__G.S.clue));
   const t1Before = await host.evaluate(() => window.__G.S.scores.team1);
   const t2Before = await host.evaluate(() => window.__G.S.scores.team2);
@@ -225,10 +227,8 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   ok((await host.evaluate(() => window.__G.S.scores.team1)) === t1Before, "out of time: the bell rings but no points come off yet");
   await until(host, () => document.body.innerText.includes("Late answer"));
   ok(true, "the host is asked to make the call");
-  await until(P.Jen, () => !document.getElementById("typed-answer"));
-  ok(true, "the answer box closes on the phone");
-  const refused = await P.Jen.evaluate(async (k) => { const D = await import("/js/data.js"); try { await D.act("answerSubmitted", { key: k }); return false; } catch { return true; } }, lateKey);
-  ok(refused, "…and a late answer is refused by the database");
+  await until(P.Jen, () => document.body.innerText.includes("Jaren is deciding"));
+  ok(true, "the phone says Jaren is deciding");
   await host.locator('.r-buttons .btn:has-text("Too late")').click();
   await until(host, () => window.__G.S.clue && window.__G.S.clue.stage === "open" && window.__G.S.clue.blocked.length === 1, null, 8000);
   ok((await host.evaluate(() => window.__G.S.scores.team1)) === t1Before - 500, "“Too late” takes the points off");

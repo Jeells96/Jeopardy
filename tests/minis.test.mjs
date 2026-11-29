@@ -18,8 +18,10 @@ const roster = (h, w) => [
   ...Array.from({ length: w }, (_, i) => ({ id: "w" + (i + 1), name: "Wife" + (i + 1), team: "team2" })),
 ];
 
-function world(players, seed = 7) {
-  const w = { state: E.defaultState(), qs: QS.map((q) => ({ ...q })), players, rand: rng(seed), t: 1_000_000, error: null, noop: false };
+function world(players, seed = 7, settings = {}) {
+  // These rosters aren't couples, so the pair-everyone-up gate is off unless a test wants it.
+  const base = E.defaultState();
+  const w = { state: { ...base, settings: { ...base.settings, pairUp: false, ...settings } }, qs: QS.map((q) => ({ ...q })), players, rand: rng(seed), t: 1_000_000, error: null, noop: false };
   w.run = (name, params = {}, dt = 0) => {
     w.t += 10 + dt;
     const ch = E.ACTIONS[name](w.state, params, { now: w.t, questions: w.qs, players: w.players, rand: w.rand });
@@ -148,7 +150,10 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
     w.run("miniPlay", { id });
     const big = Math.max(h, wv);
     const seq = { p1: [], p2: [] };
+    const fresh = new Set(); // draws that start a brand-new round after a reset
     for (let i = 0; i < big * 2; i++) {
+      // the game finishes itself once everyone has played — start the next round
+      if (w.game().status === "done") { w.run("miniReset", { id }); w.run("miniPlay", { id }); fresh.add(i); }
       w.run("miniNext", { id });
       const m = E.openMatch(w.game());
       seq.p1.push(m.p1.id); seq.p2.push(m.p2.id);
@@ -160,9 +165,9 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
       let fair = true;
       for (let i = 0; i + n <= seq[key].length; i += n) fair = fair && new Set(seq[key].slice(i, i + n)).size === n;
       ok(fair, `${label}: every ${key === "p1" ? "husband" : "wife"} plays once before anyone repeats`);
-      if (n > 1) ok(seq[key].every((p, i) => i === 0 || p !== seq[key][i - 1]), `${label}: nobody plays twice in a row (${key})`);
+      if (n > 1) ok(seq[key].every((p, i) => i === 0 || fresh.has(i) || p !== seq[key][i - 1]), `${label}: nobody plays twice in a row (${key})`);
     }
-    ok(E.miniEveryonePlayed(w.game(), w.players), `${label}: everyone has played after ${big * 2} matchups`);
+    ok(seq.p1.length === big * 2, `${label}: ${big * 2} matchups played, whoever the roster is`);
   }
 }
 
@@ -217,7 +222,7 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
 
 // ---------- points per matchup ----------
 {
-  const w = world(roster(2, 2));
+  const w = world(roster(4, 4));
   const id = w.add({ name: "Per round", type: "h2h", points: 100, award: "match" });
   w.run("miniPlay", { id });
   w.run("miniNext", { id }).run("miniMatch", { id, winner: "team1" });
@@ -227,25 +232,41 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
   w.run("miniNext", { id }).run("miniMatch", { id, winner: "team2" });
   w.run("miniNext", { id }).run("miniMatch", { id, winner: "team2" });
   eq(w.state.scores, { team1: 100, team2: 200 }, "running totals");
+  eq(w.game().status, "done", "four matchups and a team of four each: the game finishes itself");
+  eq(w.game().result, { winner: "team2", team1: 100, team2: 200 }, "result shows the points each team earned");
   w.run("undo");
   eq(w.state.scores.team2, 100, "undo takes the matchup points back");
   ok(!!E.openMatch(w.game()), "…and re-opens that matchup to be judged again");
   w.run("miniMatch", { id, winner: "team1" });
   eq(w.state.scores, { team1: 200, team2: 100 }, "re-judged the other way");
-  const firstMatch = w.game().matches[0].id;
-  w.run("miniMatchRemove", { id, matchId: firstMatch });
-  eq([w.state.scores.team1, w.game().matches.length], [100, 3], "removing a matchup hands its points back");
-  w.run("miniUpdate", { id, patch: { award: "game" } });
-  ok(!!w.error, "can't switch scoring style mid-game");
-  w.run("miniFinish", { id, winner: "team2" });
-  eq(w.state.scores, { team1: 100, team2: 100 }, "finishing a per-matchup game adds nothing extra");
-  eq(w.game().result, { winner: "team2", team1: 100, team2: 100 }, "result shows the points each team earned");
   w.run("miniMatchRemove", { id, matchId: w.game().matches[0].id });
   ok(!!w.error, "finished games are locked");
+  w.run("miniUpdate", { id, patch: { award: "game" } });
+  ok(!!w.error, "…and so is the way it was scored");
   w.run("miniReset", { id });
   eq([w.state.scores, w.game().status, w.game().matches.length], [{ team1: 0, team2: 0 }, "pending", 0], "reset hands back every point and clears the game");
   w.run("miniReset", { id });
   eq(w.state.scores, { team1: 0, team2: 0 }, "resetting twice doesn't double-refund");
+}
+
+// ---------- switching to "per matchup win" half way through settles up ----------
+{
+  const w = world(roster(6, 6));
+  const id = w.add({ name: "Kazoo Race", type: "h2h", points: 100 });
+  w.run("miniPlay", { id });
+  for (let i = 0; i < 3; i++) w.run("miniNext", { id }).run("miniMatch", { id, winner: "team1" });
+  eq(w.state.scores, { team1: 0, team2: 0 }, "points for the game: nothing until it's finished");
+  w.run("miniUpdate", { id, patch: { award: "match" } });
+  eq([w.error, w.game().award], [null, "match"], "the host can switch to per-matchup part way through");
+  eq(w.state.scores, { team1: 300, team2: 0 }, "…and the three wins already on the board pay out");
+  w.run("miniNext", { id }).run("miniMatch", { id, winner: "team2" });
+  eq(w.state.scores, { team1: 300, team2: 100 }, "the next one pays out as it's won");
+  w.run("miniUpdate", { id, patch: { points: 200 } });
+  eq(w.state.scores, { team1: 600, team2: 200 }, "changing the points re-settles what's already been won");
+  w.run("miniUpdate", { id, patch: { award: "game" } });
+  eq(w.state.scores, { team1: 0, team2: 0 }, "switching back takes the matchup points off again");
+  w.run("miniFinish", { id, winner: "team1" });
+  eq(w.state.scores, { team1: 200, team2: 0 }, "…and the game pays out once at the end");
 }
 
 // ---------- finishing: every outcome ----------
@@ -295,9 +316,17 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
   eq(order.map((t) => t.team).slice(0, 4), order[0].team === "team1" ? ["team1", "team2", "team1", "team2"] : ["team2", "team1", "team2", "team1"], "turns alternate teams while both have players waiting");
   eq(new Set(order.map((t) => t.pid)).size, 6, "all 6 players get exactly one turn (uneven teams)");
   ok(E.miniEveryonePlayed(w.game(), w.players), "everyone has played");
+  eq(w.game().status, "done", "…so the game finishes itself");
   const st = E.miniStanding(w.game());
   eq(st.sorted[0].score, 9.46, "scores keep 2 decimals; highest is on top");
   ok(["team1", "team2", "tie"].includes(st.leader), "there is a leader");
+  const top0 = st.sorted[0];
+  eq(w.state.scores[top0.team], 600, "best single score wins it for their team");
+  w.run("miniEntryRemove", { id, entryId: top0.id });
+  ok(!!w.error, "finished game's scores are locked");
+  // another lap, after a reset
+  w.run("miniReset", { id });
+  w.run("miniPlay", { id });
   w.run("miniNext", { id });
   ok(!!w.game().turn && !w.error, "a second lap is allowed");
   w.run("miniScore", { id, score: "" });
@@ -306,15 +335,10 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
   ok(!!w.error, "non-numeric score rejected");
   w.run("miniScore", { id, score: "12.5" });
   eq(E.miniStanding(w.game()).sorted[0].score, 12.5, "text numbers are accepted");
-  const top = E.miniStanding(w.game()).sorted[0];
-  w.run("miniFinish", { id });
-  eq(w.state.scores[top.team], 600, "best single score wins it for their team");
-  w.run("miniEntryRemove", { id, entryId: top.id });
-  ok(!!w.error, "finished game's scores are locked");
 }
 {
   // lowest wins + ties + removing a score
-  const w = world(roster(2, 2), 9);
+  const w = world(roster(3, 3), 9);
   const id = w.add({ name: "Wrap", type: "best", better: "low", unit: "seconds", points: 200 });
   w.run("miniPlay", { id });
   for (const sc of [30, 22, 22, 41]) { w.run("miniNext", { id }); w.run("miniScore", { id, score: sc }); }
@@ -479,6 +503,7 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
   ok(!busyNow.includes(g2.p1.id) && !busyNow.includes(g2.p2.id), "…with players who aren't busy at another table");
   const lines = open.map((m) => m.summon);
   for (const m of open) w.run("miniMatch", { id, matchId: m.id, winner: "tie" });
+  if (w.game().status === "done") { w.run("miniReset", { id }); w.run("miniPlay", { id }); } // everyone played → it finished itself
   w.run("miniNext", { id });
   ok(!E.openMatches(w.game()).map((m) => m.summon).some((x) => lines.includes(x)), "summons don't repeat right away");
   const third = E.openMatches(w.game()).find((m) => m.table === "Table 3");
@@ -751,7 +776,7 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
   ok(w.run("miniTimerDone", { id }).noop, "…and not a moment too soon");
   w.t = ends - 300;
   w.run("miniTimerDone", { id });
-  eq([w.game(1).clock.done, w.state.sfx.sound], [true, "horn"], "time's up: the horn sounds");
+  eq([w.game(1).clock.done, w.state.sfx.sound], [true, "wrong"], "time's up: the same sound as a wrong answer");
   ok(w.run("miniTimerDone", { id }, 2000).noop, "the horn only sounds once");
   eq(E.miniClockLeft(w.game(1), ends - 5000), 5000, "screens show the time left off the same end time");
   ok(E.miniClockRunning(w.game(1), ends - 1) && !E.miniClockRunning(w.game(1), ends + 1), "the clock is running right up to zero");
@@ -775,7 +800,7 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
 {
   const people = [];
   for (let i = 1; i <= 3; i++) { people.push({ id: "h" + i, name: "H" + i, team: "team1", pair: i }); people.push({ id: "w" + i, name: "W" + i, team: "team2", pair: i }); }
-  const w = world(people, 5);
+  const w = world(people, 5, { pairUp: true });
   const id = w.add({ name: "Toss", type: "h2h", tables: 2 });
   w.run("minisStart");
   w.run("miniPlay", { id });

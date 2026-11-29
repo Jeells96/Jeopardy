@@ -41,6 +41,8 @@ const store = {
 };
 const isHost = () => store.get("jeop_host_ok") === "1";
 const isPlayerRoute = () => !["admin", "remote", "cheat", "board"].includes(route());
+// The sound comes out of whatever is showing the board (the TV) — not everybody's phone.
+const isBoardRoute = () => route() === "board";
 const isHostClass = () => {
   const r = route();
   return r === "board" || ((r === "admin" || r === "remote" || r === "cheat") && isHost());
@@ -114,12 +116,15 @@ function followDrawSubs(S) {
   const M = E.minisOf(S);
   const g = S && S.phase === "minis" && M.current ? E.miniById(S, M.current) : null;
   const r = g && g.mode === "draw" && g.status === "active" ? E.drawRound(g) : null;
-  const rid = r && isHostClass() ? r.id : "";
+  // The host's screens follow every round; phones join in while the voting is on (they
+  // need the drawings to vote on, and their own vote back).
+  const rid = r && (isHostClass() || r.voting) ? r.id : "";
   if (rid === subsRound) return;
   subsRound = rid;
   if (subsUnsub) { subsUnsub(); subsUnsub = null; }
   G.subs = {};
-  if (rid) subsUnsub = D.subscribeDrawSubs(rid, (sent) => { G.subs = sent; render(); }, onErr);
+  G.dvotes = {};
+  if (rid) subsUnsub = D.subscribeDrawSubs(rid, ({ sent, votes }) => { G.subs = sent; G.dvotes = votes; render(); }, onErr);
 }
 function onState(prev, S) {
   if (S) followDrawSubs(S);
@@ -146,9 +151,7 @@ function onState(prev, S) {
   if (isPlayerRoute() && G.me && c) {
     const mine = c.stage === "answering" && c.locked && c.locked.deviceId === G.deviceId;
     const wasMine = pc && pc.stage === "answering" && pc.locked && pc.locked.deviceId === G.deviceId && E.lockKey(pc) === E.lockKey(c);
-    if (mine && !wasMine) { vibrate([60, 40, 120]); focusAnswerBox(); }
-    const ddMine = c.stage === "answering" && c.dd && c.dd.team === G.me.team && !(pc && pc.stage === "answering");
-    if (ddMine) focusAnswerBox();
+    if (mine && !wasMine) vibrate([60, 40, 120]);
     // Jaren just judged my answer: a happy buzz, or a sad one.
     const tapped = (findQ(G, c.id) || {}).type === "mcq"; // (a multiple-choice tap already buzzed)
     const judged = !tapped && pc && pc.id === c.id && pc.stage === "answering" && pc.locked && pc.locked.deviceId === G.deviceId && c.stage !== "answering";
@@ -237,17 +240,10 @@ function miniPickEffect(S) {
   // Only announce the tables that were just drawn (not the ones still playing).
   const fresh2 = pick.items.filter((x) => !lastPickItems.has(x.key));
   lastPickItems = new Set(pick.items.map((x) => x.key));
-  const say1 = (x) => itemSummon(x) || (pick.type === "best"
-    ? (x.names[0] ? `Up next: ${x.names[0]}!` : "")
-    : (x.names[0] || x.names[1] ? `Up next: ${x.names[0] || E.teamName(S, "team1")}, versus, ${x.names[1] || E.teamName(S, "team2")}!` : ""));
-  const spoken = fresh2.map(say1).join(" ").replace(/[^\p{L}\p{N}\s.,!?'’:;—–-]/gu, "").replace(/\s+/g, " ").trim();
-  if (!spoken && !fresh2.length) return;
+  if (!fresh2.length) return;
   const reveal = () => {
     render();
     if (isPlayerRoute() && G.me && pick.pids.includes(G.deviceId)) vibrate([80, 60, 160]);
-    // Say it out loud on the screen that has sound on (unless the pick was changed meanwhile).
-    const cur = G.S ? E.currentPick(G.S) : null;
-    if (fresh && cur && cur.key === pick.key && Sounds.soundEnabled() && (G.S.settings || {}).announce !== false) Sounds.say(spoken);
     if (!isPlayerRoute() && isHost()) {
       // Put the cursor in the score box so the host can just type.
       setTimeout(() => {
@@ -288,7 +284,6 @@ const libCtx = { G, D, toast, render };
 
 function startSubscriptions() {
   D.subscribeState((s) => { const prev = G.S; G.S = s; G.fsError = false; onState(prev, s); render(); }, onErr);
-  D.subscribeSpoken((s) => { G.spoken = s; render(); }, onErr);
   D.subscribeQuestions((q) => { G.Q = q; render(); }, onErr);
   D.subscribePlayers((p) => { G.P = p; onPlayers(); render(); }, onErr);
   D.subscribeConnection((up) => { G.dbUp = up; netState(); });
@@ -364,7 +359,6 @@ function automations() {
   }
   if (S.phase === "final" && S.final.stage === "clue" && now >= S.final.deadline) fire("fl" + S.final.deadline, "finalLock", {});
   if (S.phase === "over" && S.vote && S.vote.stage === "open" && E.voteProgress(S, G.P).all) fire("vr" + S.vote.openedAt, "voteReveal", {});
-  drawAutomations(S);
 }
 
 // ---------------- sounds ----------------
@@ -390,25 +384,6 @@ function soundEffects(S) {
 }
 
 // ---------------- typed answers ----------------
-async function submitTyped() {
-  const box = document.getElementById("typed-answer");
-  const c = G.S && G.S.clue;
-  const text = box ? box.value.replace(/\s+/g, " ").trim().slice(0, 200) : "";
-  if (!text) { if (box) box.focus(); return toast("Type your answer first.", "bad"); }
-  if (!c || c.stage !== "answering" || !G.me) return toast("Too late — the answer is closed.", "bad");
-  const key = E.lockKey(c);
-  if (c.timeUp === key) return toast("⏰ Out of time — answers are closed.", "bad");
-  try { await D.act("answerSubmitted", { key }); } // checked by the database, so a late answer is refused
-  catch (err) { return toast(err.message || "Too late — the answer is closed.", "bad"); }
-  box.value = "";
-  box.blur();
-  await D.writeSpoken({ key, deviceId: G.deviceId, name: G.me.name, team: G.me.team, text, at: G.now(), final: true });
-  toast("🎁 Answer sent ✓", "good");
-}
-function focusAnswerBox() {
-  setTimeout(() => { const b = document.getElementById("typed-answer"); if (b) b.focus(); }, 120);
-}
-
 // When a panel closes, don't leave the keyboard focus stuck in one of its (now hidden)
 // fields — that would silently swallow the host's keyboard shortcuts.
 function releaseFocus() {
@@ -451,6 +426,7 @@ const EARLY_LOCKOUT_MS = 250;
 async function buzz() {
   const c = G.S && G.S.clue;
   if (!G.me || !c || !["reading", "open"].includes(c.stage) || c.blocked.includes(G.me.team)) return;
+  if (!E.canBuzz(G.S, { id: G.deviceId, team: G.me.team })) return; // this team's buzzer is another phone
   if (Date.now() < (G.earlyUntil || 0)) return; // locked out for jumping the gun
   const t = G.now();
   if (c.stage === "reading" || t < c.openedAt) {
@@ -516,27 +492,7 @@ async function submitField(input, save) {
 const params = (el) => { try { return el.dataset.p ? JSON.parse(el.dataset.p) : {}; } catch { return {}; } };
 
 // ---------------- blind drawing ----------------
-// The website scores every drawing once they're all in (on the host's screens only).
-const judging = new Set();
-async function judgeDrawMatch(gid, rid) {
-  if (judging.has(rid)) return;
-  judging.add(rid);
-  try {
-    const g = E.miniById(G.S, gid);
-    const r = g && g.matches.find((x) => x.id === rid);
-    if (!r || r.winner || !r.all) return;
-    const ref = isBuiltin(r.pic) ? { strokes: builtinStrokes(r.pic) } : await D.loadDrawing(r.pic);
-    const subs = await Promise.all(r.drawers.map((d) => D.loadDrawing(subDocId(r.id, d.id), !(G.subs || {})[d.id]).catch(() => null)));
-    const scores = {};
-    for (let i = 0; i < r.drawers.length; i++) {
-      const sub = subs[i];
-      await new Promise((res) => setTimeout(res, 0)); // keep the screen responsive
-      scores[r.drawers[i].id] = sub && ref ? Dr.matchPercent(ref.strokes, sub.strokes) : null;
-    }
-    await D.act("miniDrawJudge", { id: gid, matchId: rid, scores });
-  } catch (e) { console.warn("judge", e); }
-  finally { setTimeout(() => judging.delete(rid), 3000); }
-}
+
 // Drawers have the phone on their head: a buzz tells them a new step is up. The pad only
 // takes ink while the steps run, and the drawing is sent by itself at pencils down.
 let lastDrawStep = null;
@@ -577,13 +533,6 @@ async function sendDrawing(d, auto) {
     return;
   }
   setTimeout(() => sending.delete(d.rid), 5000);
-}
-function drawAutomations(S) {
-  const M = E.minisOf(S);
-  const g = M.current ? E.miniById(S, M.current) : null;
-  if (S.phase !== "minis" || !g || g.mode !== "draw" || g.status !== "active") return;
-  const r = E.drawRound(g);
-  if (r && r.startedAt && r.drawers.length && r.drawers.every((d) => (G.subs || {})[d.id] || (r.done || {})[d.id])) judgeDrawMatch(g.id, r.id);
 }
 
 async function handle(a, p, el) {
@@ -649,7 +598,6 @@ async function handle(a, p, el) {
       if (d && !d.sent) return sendDrawing(d, false);
       return;
     }
-    case "mini-draw-judge": return judgeDrawMatch(p.id, p.matchId);
     case "draw-view": G.ui.drawPick = { rid: el.dataset.rid, pid: el.dataset.pid }; return render();
     case "mini-unstart": {
       const g = E.miniById(G.S, p.id);
@@ -657,6 +605,19 @@ async function handle(a, p, el) {
       if (miniHasResults(g)) { G.ui.modal = { type: "miniUnstart", id: g.id }; return render(); }
       await D.act("miniReset", { id: g.id });
       return toast(`“${g.name}” is back to not played yet`, "good");
+    }
+    case "draw-vote-open": {
+      // The host's screen is watching the drawings arrive: it tells the game who's in.
+      const sent = Object.keys(G.subs || {});
+      return D.act("miniDrawVoteOpen", { id: p.id, matchId: p.matchId, sent });
+    }
+    case "draw-reveal":
+      // …and it's watching the votes, so it hands them over when it reveals the winner.
+      return D.act("miniDrawReveal", { id: p.id, matchId: p.matchId, votes: G.dvotes || {} });
+    case "draw-vote": {
+      await D.saveDrawVote(el.dataset.rid, G.deviceId, el.dataset.pid);
+      G.dvotes = { ...(G.dvotes || {}), [G.deviceId]: el.dataset.pid };
+      return render();
     }
     case "mini-draw-cancel-ask": G.ui.modal = { type: "miniDrawCancel", id: p.id, matchId: p.matchId }; return render();
     case "mini-row-edit":
@@ -738,7 +699,14 @@ async function handle(a, p, el) {
       await submitField(input, () => D.addPlayer(name, el.dataset.team));
       return;
     }
-    case "player-team": await D.updatePlayer(el.dataset.id, { team: el.dataset.team }); return;
+    case "player-team": await D.updatePlayer(el.dataset.id, { team: el.dataset.team, role: (G.P.find((p) => p.id === el.dataset.id) || {}).role || el.dataset.team }); return;
+    case "shuffle-teams": {
+      const plan = E.planTeams(G.P, G.S, Math.random);
+      if (!plan.length) return toast("Nobody has joined yet.", "bad");
+      await D.setTeams(plan);
+      const n = { team1: plan.filter((p) => p.team === "team1").length, team2: plan.filter((p) => p.team === "team2").length };
+      return toast(`🎲 Teams drawn — ${n.team1} vs ${n.team2}`, "good");
+    }
     case "player-remove": await D.removePlayer(el.dataset.id); return;
 
     // ---- players ----
@@ -760,15 +728,15 @@ async function handle(a, p, el) {
       if (!name || !G.ui.joinTeam || nameTaken(name, G.P.filter((p) => p.id !== G.deviceId))) return;
       G.me = { name, team: G.ui.joinTeam };
       G.ui.kicked = false;
-      // Joining is also the tap that switches this phone's sound on (browsers need one).
-      Sounds.enableSound();
-      G.soundOn = true;
+      // The sound comes out of the big screen, so a phone starts quiet — but the tap is
+      // still used to wake its audio, in case someone turns their own 🔊 on later.
+      Sounds.wake();
+      G.soundOn = Sounds.soundEnabled();
       render();
       keepAwake();
       try { await D.joinGame(name, G.me.team); } catch (e) { console.warn(e); }
       return;
     }
-    case "typed-submit": return submitTyped();
     case "final-choice": return saveFinalAnswer(el.dataset.v, true);
     case "final-wager-undo": {
       const f = G.S && G.S.final, cur = f && G.me && f.wagers[G.me.team];
@@ -856,6 +824,7 @@ document.addEventListener("change", async (e) => {
     if (k.startsWith("lib-")) await libChange(k, el, libCtx);
     else if (k === "setting") await D.act("setSettings", { patch: { [el.dataset.key]: Number(el.value) } });
     else if (k === "setting-bool") await D.act("setSettings", { patch: { [el.dataset.key]: el.checked } });
+    else if (k === "team-mode") await D.act("setSettings", { patch: { teamMode: el.value } });
     else if (k === "team-name") await D.act("setTeamName", { team: el.dataset.team, name: el.value });
     else if (k === "player-name") { const n = cleanName(el.value); const bad = nameProblem(n, G.P.filter((p) => p.id !== el.dataset.id)); if (bad) throw new Error(bad); await D.updatePlayer(el.dataset.id, { name: n }); }
     else if (k === "player-pair") { const n = Math.round(Number(el.value)); await D.updatePlayer(el.dataset.id, { pair: Number.isFinite(n) && n > 0 ? Math.min(99, n) : null }); }
@@ -901,7 +870,6 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && e.target.id === "gate-code") { document.querySelector('[data-action="gate"]').click(); return; }
   if (e.key === "Enter" && e.target.id === "jn-name") { document.querySelector('[data-action="join"]').click(); return; }
   if (e.key === "Enter" && e.target.id) {
-    if (e.target.id === "typed-answer" && !e.shiftKey) { e.preventDefault(); submitTyped(); return; }
     // Library boxes: Enter saves (the text wraps on its own); Shift+Enter is ignored too.
     if (e.target.classList && e.target.classList.contains("auto") && e.target.dataset.change) { e.preventDefault(); e.target.blur(); return; }
     const go = { "ns-name": '[data-action="lib-new-create"]', "ns-year": '[data-action="lib-new-create"]',
@@ -913,21 +881,9 @@ document.addEventListener("keydown", (e) => {
     if (btn) { e.preventDefault(); btn.click(); return; }
   }
   if (e.key === "Escape") { G.ui.drawer = false; G.ui.modal = null; releaseFocus(); render(); return; }
+  // Space still buzzes on a phone; everything else is a tap — no host shortcuts.
   if (["input", "textarea", "select"].includes(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (isPlayerRoute() && G.me && e.key === " ") { e.preventDefault(); buzz(); return; }
-  if (!((r === "admin" || r === "remote" || r === "cheat") && isHost() && G.S) || G.ui.modal) return;
-  const k = e.key === " " || e.key === "Enter" ? "Space" : e.key.length === 1 ? e.key.toUpperCase() : e.key;
-  if (k === "U") { e.preventDefault(); D.act("undo").catch(() => {}); return; }
-  if (k === "M") { handle("toggle-sound", {}, null); return; }
-  if (k === "F") { toggleFullscreen(); return; }
-  if (k === "?") { handle("drawer", { tab: "help" }, null); return; }
-  if (G.ui.drawer) return; // don't trigger game steps while the settings panel is open
-  const b = hostSteps(G, { privateView: true }).buttons.find((x) => x.key === k);
-  if (b) {
-    e.preventDefault();
-    if (e.target.closest && e.target.closest("button")) e.target.blur();
-    handle(b.action, b.params || {}, document.querySelector(`[data-action="${b.action}"]`) || { dataset: {} }).catch((err) => toast(err.message, "bad"));
-  }
+  if (isPlayerRoute() && G.me && e.key === " ") { e.preventDefault(); buzz(); }
 });
 
 // ---------------- updates ----------------
@@ -986,7 +942,7 @@ function boot() {
   G.render = render;
   Dr.initHoldButtons((action, el) => handle(action, {}, el).catch((err) => toast(err.message || String(err), "bad")));
   G.me = D.getLocalIdentity();
-  G.soundOn = Sounds.initFromPref();
+  G.soundOn = Sounds.initFromPref(isBoardRoute());
   render();
   startSubscriptions();
   D.ensureState().catch(onErr);
