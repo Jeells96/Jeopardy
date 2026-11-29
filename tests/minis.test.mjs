@@ -923,6 +923,53 @@ for (const [h, wv] of [[3, 3], [2, 5], [5, 2], [1, 4], [4, 1], [1, 1], [6, 6]]) 
   eq(E.scratchIts(w.state).length, 1, "unticking 🎟 takes it off the list");
 }
 
+// ---------- 📊 the stat sheet, and the 🎟 for the best performance ----------
+{
+  const w = world(roster(2, 2), 5);
+  const id = w.add({ name: "Kazoo Race", type: "h2h", points: 100, stats: true, statLabel: "Tunes", mvpPrize: true });
+  eq([w.game().stats, w.game().statLabel, w.game().mvpPrize], [true, "Tunes", true], "a game can keep a stat and hand the best performance a 🎟");
+  w.run("minisStart");
+  w.run("miniPlay", { id });
+  w.run("miniNext", { id });
+  const m = w.game().matches[0];
+  const [p1, p2] = [m.p1.id, m.p2.id];
+  w.run("miniStatBump", { id, pid: p1, by: 1 });
+  w.run("miniStatBump", { id, pid: p1, by: 1 });
+  w.run("miniStatBump", { id, pid: p2, by: 1 });
+  w.run("miniStatBump", { id, pid: p2, by: -1 });
+  eq([w.game().tally[p1], w.game().tally[p2]], [2, 0], "the host taps the tally up and down while they play");
+  w.run("miniStatSet", { id, pid: p2, value: "7" });
+  eq(w.game().tally[p2], 7, "…or types the number straight in");
+  w.run("miniStatSet", { id, pid: p2, value: "" });
+  ok(!(p2 in w.game().tally), "an empty box clears it");
+  w.run("miniStatSet", { id, pid: p2, value: "lots" });
+  ok(/number/i.test(w.error || ""), "stats are numbers");
+  w.run("miniStatSet", { id, pid: p2, value: 4 });
+
+  w.run("miniMatch", { id, matchId: m.id, winner: "team1" });
+  const sheet = E.miniSheet(w.game(), w.players);
+  eq(sheet[0].pid, p2, "the sheet puts the best stat first");
+  const won = sheet.find((r) => r.pid === p1);
+  eq([won.wins, won.losses, won.stat], [1, 0, 2], "…with each player's record and their stat next to it");
+  ok(sheet.some((r) => r.pid === p2 && r.losses === 1), "…and the other side's record is on it too");
+
+  w.run("miniFinish", { id, winner: "team1" });
+  eq(E.scratchIts(w.state).length, 0, "no 🎟 until the host says who had the best performance");
+  w.run("miniStatBump", { id, pid: p1, by: 1 });
+  ok(/finished/i.test(w.error || ""), "a finished game's stats are locked until it's reset");
+  w.run("miniSetMvp", { id, pid: p2 });
+  eq(w.game().mvp.pid, p2, "the host picks the best performance when he closes the game out");
+  const row = E.scratchIts(w.state)[0];
+  eq([row.what, row.winner.pid, row.tied], ["⭐ Kazoo Race — best performance", p2, false], "…and that's a scratch-it, in the host's list");
+  w.run("miniSetMvp", { id, pid: p1 });
+  eq(E.scratchIts(w.state)[0].winner.pid, p1, "he can change his mind");
+  w.run("miniSetMvp", { id, pid: null });
+  eq([w.game().mvp, E.scratchIts(w.state).length], [null, 0], "…or take it back off");
+  w.run("miniSetMvp", { id, pid: p1 });
+  w.run("miniReset", { id });
+  eq([w.game().mvp, w.game().tally], [null, {}], "resetting the game clears the stats and the best performance");
+}
+
 ok(unsafe === 0, "no undefined values or nested arrays ever sent to the database");
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

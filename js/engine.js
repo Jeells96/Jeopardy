@@ -766,7 +766,56 @@ export const openMatches = (g) => (g.matches || []).filter((m) => !m.winner);
 export const turnsOf = (g) => (Array.isArray(g.turns) ? g.turns : g.turn ? [g.turn] : []);
 const withTurns = (x, turns) => ({ ...x, turns, turn: turns[0] || null });
 function blankProgress() {
-  return { status: "pending", matches: [], entries: [], turn: null, turns: [], played: { team1: [], team2: [] }, result: null, clock: null };
+  return { status: "pending", matches: [], entries: [], turn: null, turns: [], played: { team1: [], team2: [] }, result: null, clock: null, tally: {}, mvp: null };
+}
+
+// ---------- the stat sheet ----------
+// What the host tracked, next to what the game already knows, so that when he closes the
+// game out he can see who actually had the best night of it and hand them the 🎟.
+export const miniTally = (g) => (g && g.tally) || {};
+export const statLabelOf = (g) => (g && g.statLabel) || "Score";
+export function miniSheet(g, players) {
+  if (!g) return [];
+  const rows = new Map();
+  const row = (pid, name, team) => {
+    if (!pid) return null;
+    if (!rows.has(pid)) rows.set(pid, { pid, name: name || "?", team: team || null, wins: 0, losses: 0, ties: 0, played: 0, best: null, stat: null });
+    const r = rows.get(pid);
+    if (name) r.name = name;
+    if (team) r.team = team;
+    return r;
+  };
+  for (const m of g.matches || []) {
+    for (const side of ["p1", "p2"]) {
+      const p = m[side];
+      const team = side === "p1" ? "team1" : "team2"; // p1 always plays for team1, p2 for team2
+      const r = p && row(p.id || p.pid, p.name, p.team || team);
+      if (!r || !m.winner) continue;
+      r.played++;
+      if (m.winner === "tie") r.ties++;
+      else if (m.winner === (p.team || team)) r.wins++;
+      else r.losses++;
+    }
+  }
+  for (const e of g.entries || []) {
+    const r = row(e.pid, e.name, e.team);
+    if (!r) continue;
+    r.played++;
+    const better = g.better === "low" ? (a, b2) => a < b2 : (a, b2) => a > b2;
+    if (r.best == null || better(e.score, r.best)) r.best = e.score;
+  }
+  for (const [pid, v] of Object.entries(miniTally(g))) {
+    const p = (players || []).find((x) => x.id === pid);
+    const r = row(pid, p && p.name, p && p.team);
+    if (r) r.stat = v;
+  }
+  // Anyone who was given a stat but never played still belongs on the sheet, and so does
+  // whoever won it for their team.
+  const by = g.result && g.result.by;
+  if (by) row(by.pid, by.name, by.team);
+  const list = [...rows.values()];
+  const key = (r) => [r.stat == null ? -Infinity : (g.better === "low" ? -r.stat : r.stat), r.wins - r.losses, r.best == null ? -Infinity : (g.better === "low" ? -r.best : r.best)];
+  return list.sort((a, b2) => { const ka = key(a), kb = key(b2); for (let i = 0; i < ka.length; i++) if (kb[i] !== ka[i]) return kb[i] - ka[i]; return a.name.localeCompare(b2.name); });
 }
 
 // ---------- the game clock ----------
@@ -824,6 +873,12 @@ function cleanMini(src) {
     tables: mode === "draw" || type === "all" ? 1 : clamp(Math.round(Number(src.tables)) || 1, [1, MAX_TABLES]),
     // 🎟 a scratch-it for whoever wins it (only where one person wins it for their team)
     prize: type !== "h2h" && !!src.prize,
+    // 📊 keep a stat per player while it's played (cups stacked, rings on, …) — the host
+    // looks at the sheet when he closes the game out and picks the best performance.
+    stats: !!src.stats,
+    statLabel: String(src.statLabel == null ? "" : src.statLabel).replace(/\s+/g, " ").trim().slice(0, 16),
+    // 🎟 a scratch-it for that best performance (any kind of game, head-to-head included)
+    mvpPrize: !!src.mvpPrize,
   };
 }
 
@@ -1449,6 +1504,39 @@ export function miniScore(s, { id, score, turnId }, ctx) {
   const b = builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...withTurns(x, turnsOf(x).filter((y) => y.id !== t.id)), played, entries: [...x.entries, entry] }))));
   return autoFinish(s, b.done(), id, ctx);
 }
+// Keeping stats while the game is played: a number per player the host can type or tap up
+// and down. It's his notepad — it doesn't decide the points.
+export function miniStatSet(s, { id, pid, value }, ctx) {
+  const g = miniById(s, id);
+  if (!g || !pid) return null;
+  if (g.status === "done") return fail("That game is finished — ↺ Reset it to change the stats.");
+  const blank = value == null || (typeof value === "string" && value.trim() === "");
+  const v = Number(value);
+  if (!blank && !Number.isFinite(v)) return fail("Stats are numbers — type a number (or leave it empty).");
+  const tally = { ...miniTally(g) };
+  if (blank) delete tally[pid]; else tally[pid] = Math.round(v * 100) / 100;
+  return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, tally })))).done();
+}
+export function miniStatBump(s, { id, pid, by }, ctx) {
+  const g = miniById(s, id);
+  if (!g || !pid) return null;
+  const now = miniTally(g)[pid] || 0;
+  const step = Number(by) || 1;
+  return miniStatSet(s, { id, pid, value: Math.max(-99999, Math.min(99999, now + step)) }, ctx);
+}
+// Closing the game out: the host looks at the sheet and says who had the best night of
+// it. With 🎟 ticked on the game, that's who the scratch-it goes to.
+export function miniSetMvp(s, { id, pid }, ctx) {
+  const g = miniById(s, id);
+  if (!g) return null;
+  if (!pid) return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, mvp: null })))).done();
+  const row = miniSheet(g, ctx.players).find((r) => r.pid === pid);
+  const p = (ctx.players || []).find((x) => x.id === pid);
+  if (!row && !p) return null;
+  const mvp = { pid, name: (p && p.name) || (row && row.name) || "?", team: (p && p.team) || (row && row.team) || null, at: ctx.now };
+  return builder(s, ctx).field("minis", withList(s, mapMini(s, id, (x) => ({ ...x, mvp })))).sfx("pick").done();
+}
+
 export function miniEntryRemove(s, { id, entryId }, ctx) {
   const g = miniById(s, id);
   if (!g || !g.entries.some((e) => e.id === entryId)) return null;
@@ -1701,6 +1789,7 @@ export function scratchIts(s) {
   };
   for (const a of nightAwards(s)) if (a.prize) add(a.id, `${a.icon} ${a.title}`, a.winners);
   for (const g of minisOf(s).list) if (g.prize) add(`mini:${g.id}`, `🏆 ${g.name}`, miniHeroes(g));
+  for (const g of minisOf(s).list) if (g.mvpPrize && g.mvp) add(`mvp:${g.id}`, `⭐ ${g.name} — best performance`, [{ pid: g.mvp.pid, name: g.mvp.name, team: g.mvp.team || null }]);
   return out;
 }
 export const scratchIt = (s, key) => scratchIts(s).find((x) => x.key === key) || null;
@@ -1724,4 +1813,5 @@ export const ACTIONS = {
   miniSetTable, miniDrawRound, miniDrawStart, miniDrawCancel, miniDrawSubmitted, miniDrawVoteOpen, miniDrawReveal, voteSetup, voteToggle, voteOpen, castVote, voteReveal, voteBack,
   miniTableAdd, miniTableRemove, setAward, drawPrize, setBuzzer, miniTimerStart, miniTimerStop, miniTimerDone, miniAdd, miniUpdate, miniRemove, miniMove, miniReset, minisStart, minisEnd, miniPlay, miniClose,
   miniNext, miniRepick, miniSetPlayer, miniMatch, miniMatchRemove, miniScore, miniEntryRemove, miniFinish,
+  miniStatSet, miniStatBump, miniSetMvp,
 };

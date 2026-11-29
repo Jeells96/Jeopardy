@@ -30,6 +30,14 @@ export function getLocalIdentity() {
   try { return JSON.parse(safeGet("jeop_identity") || "null"); } catch { return null; }
 }
 export function setLocalIdentity(name, team) { safeSet("jeop_identity", JSON.stringify({ name, team })); }
+// Back in the game on a different phone (or after the browser threw its storage away):
+// this phone takes over an existing player, keeping everything they've done tonight —
+// their couple number, their buzzes, their drawing, their mini-game record.
+export async function claimPlayer(id, name, team) {
+  safeSet("jeop_device_id", id);
+  setLocalIdentity(name, team);
+  await setDoc(doc(playersCol, id), { deviceId: id, backAt: serverNow() }, { merge: true });
+}
 export function clearLocalIdentity() { safeDel("jeop_identity"); }
 
 // ---------------- server clock ----------------

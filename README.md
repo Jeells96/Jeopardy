@@ -18,9 +18,14 @@ laptop) with the answer key and every control. Finish with an **ugly sweater vot
    buttons. Keep it to yourself and host from anywhere in the room.
 3. **Sound:** the **board screens make the noise** — a room full of phones all playing the
    same sound is a mess, so sound starts **on for 📺 Board and off everywhere else**. Any
-   screen can turn it on or off for itself with 🔊/🔇 (open the board on two TVs and both
-   play, in sync). Browsers need one tap on a page before it can make sound, so tap the
-   board once (it shows **👆 Tap to start sound** until you do).
+   screen can turn it on or off for itself with 🔊/🔇, and **every** screen showing the
+   board plays it, in sync — two TVs and a laptop all make the noise together.
+   **Tap each board screen once.** A browser won't make a sound until the page has been
+   tapped, and a TV or the laptop plugged into the projector often never is — so a board
+   that hasn't been tapped says **👆 Tap anywhere to turn the sound on** across the bottom
+   of the screen until somebody does (the tap still does whatever you tapped). Once it's
+   on, **🔔 Test** next to the 🔊 button plays a sound so you can check that screen is the
+   one you can hear.
 4. **Players** scan the QR code on the lobby screen, type their name, pick **Husbands**
    or **Wives** and tap **Join the game 🎄** (their phone stays quiet — the board does the
    sound). (A team can rename itself from a phone.) A first name on its own is fine —
@@ -45,8 +50,9 @@ tap **▶ Use in the game** on your real set.
 
 Set them up in **⚙ Settings → Mini games**: type a name and tap **+ Head-to-head**,
 **+ Best overall** or **+ Everyone at once** (or tap one of the ready-made ideas). Each game
-has its own point value, a **⏱ Timer** and a **⏩ Two tables at once** tick box, and the
-points go straight onto the team's score and carry into Jeopardy.
+has its own point value and tick boxes for a **⏱ Timer**, **⏩ Two tables at once**,
+**📊 a stat per player** and the **🎟 scratch-its**, and the points go straight onto the
+team's score and carry into Jeopardy.
 
 | Type | How it plays | What you do |
 |---|---|---|
@@ -76,6 +82,17 @@ points go straight onto the team's score and carry into Jeopardy.
   list, so it's only in one place. If two people share the top score, it's a tie and you
   draw for it the same way. It all lands in the same **🎟 Scratch-its to hand out** list in
   your controls at the end of the night.
+- **📊 Keep the stats:** tick **📊 Keep a stat for each player** on a game in Settings → Mini
+  games (and name it — "cups", "tunes", "seconds") and your controls get a **stat sheet**
+  while the game is played: everybody's name with **−** / **+** and a box, so you can keep
+  the count without writing it down. Next to each name it also shows what the game already
+  knows — their matchups won and lost, their best score.
+- **⭐ Best performance:** when you **close a game out**, the sheet comes back up and you tap
+  the **⭐** next to whoever had the best night of it. Tick **🎟 Scratch-it for the best
+  performance** on the game and that's who gets a scratch-it — it works on **every** kind of
+  game, head-to-head included (it's your call, not the website's). The big screen shows
+  **⭐ their name** on the game's card, and it lands in the same **🎟 Scratch-its to hand out**
+  list at the end of the night. Tap ⭐ again to take it back, or tap someone else.
 - **🏁 It finishes itself:** once **everybody has had their turn** and there's nothing left
   being played, the game finishes on its own and the points go out — no last button to press.
   (↶ **Undo** re-opens it if you want one more round.) Blind Drawing and **Everyone at once**
@@ -178,8 +195,10 @@ points for its team**, scored like a Best overall game.
    with the **best drawing of the night**.
 - **↶ Undo round** throws a round away as if it never started (the same picture comes up next).
 - Only players with a phone draw; anyone who joins before you tap Start draws too.
-- **A phone that wouldn't draw?** The pad now follows **touch** as well as pointer events, so
-  the older phones that used to end up with a blank pad can draw too.
+- **A phone that wouldn't draw?** Two things were fixed: the pad now follows **touch** as well
+  as pointer events (some older phones never send the pointer kind), and a phone that lost
+  its place can **tap its own name on the join screen** to become itself again — a phone that
+  came back as a stranger wasn't in the round, so it never got a pad.
 
 ### Team names
 Teams start as **Husbands** and **Wives**. Until Jeopardy starts, anyone on a team can tap
@@ -242,7 +261,18 @@ switch off phone renaming there too.
   stay awake during the game.
 - **Lost connection?** A screen that can't reach the game shows "❄️ Lost the signal to the
   North Pole — reconnecting…" (phones add that buzzes won't count until they're back), and
-  "🎄 Back online" when it is, so nobody buzzes into the void without knowing.
+  "🎄 Back online" when it is, so nobody buzzes into the void without knowing. There's a
+  **🔄 Reconnect** button on the banner for a phone that's been asleep and needs a nudge.
+- **👋 Lost your place? Tap your name.** A phone knows who it is from the browser's own
+  storage — and that can go: a phone opens the link in a different app (a QR scanner's own
+  browser, then Safari), someone clears their history, or a browser in private mode throws
+  it away. That phone comes back as a stranger, can't draw and can't vote, and the
+  everybody-needs-their-own-name rule won't let them join under their own name again.
+  So the join screen has **"Already joined on another phone? Tap here 👋"**: tap your name
+  from the list and **this phone becomes you again** — same player, with everything you've
+  done tonight still on it (your couple number, your buzzes, your drawing, your mini-game
+  record). If you type a name that's already on the list you get the same offer right
+  there: **"That's me — I'm back on this phone"**.
 
 **Answering**
 - **Say it out loud.** Nobody types an answer — whoever wins the buzz says it to the room
@@ -344,8 +374,9 @@ switch off phone renaming there too.
 **🧶 Ugly sweater vote (after Jeopardy)**
 - On the final-scores screen tap **🧶 Ugly sweater vote**. You get the list of everyone —
   untick anyone who isn't in the running, then **Start voting**.
-- Everyone votes on their phone (not for themselves) and can change their vote until the
-  last one is in. The board shows only how many votes are in — nothing is revealed until
+- Everyone with a phone votes (not for themselves) and can change their vote until the last
+  one is in. Someone whose phone lost its place taps their name on the join screen first
+  (**"Already joined on another phone?"**) and then they can vote like everyone else. The board shows only how many votes are in — nothing is revealed until
   every phone has voted (or you tap **Reveal now**). Then the winner gets the crown.
 
 ---
@@ -547,4 +578,4 @@ node tests/e2e-ux.js [shots]      # name-taken warning, board on phones, who mis
 
 Firestore layout: `state/game` (the whole game, incl. the sweater vote), `state/draw-*` (one
 drawing each), `state/drawvote-*` (one vote each), `state/clock-*` (clock sync), `questions/*`,
-`players/*`, `buzzes/*`.
+`players/*` (a player's document id is the phone that joined as them — a phone that\nlost its place takes that id back over), `buzzes/*`.

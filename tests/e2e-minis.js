@@ -192,6 +192,14 @@ async function until(page, fn, arg, timeout = 8000) {
   await setField(host, `[data-id="${g.id}"][data-f="seconds"]`, 6);
   await until(host, () => window.__G.S.minis.list[0].seconds === 6);
   ok((await host.textContent(`.minicard[data-key="mini-${g.id}"] .timerrow`)).includes("0:06"), "⏱ Timer: 6 seconds on the clock");
+  // 📊 keep a stat per player, and a 🎟 for whoever has the best night of it
+  await host.check(`input[data-change="mini-stats"][data-id="${g.id}"]`);
+  await until(host, () => window.__G.S.minis.list[0].stats === true);
+  await setField(host, `[data-id="${g.id}"][data-f="statLabel"]`, "Snowballs");
+  await until(host, () => window.__G.S.minis.list[0].statLabel === "Snowballs");
+  await host.check(`input[data-change="mini-mvp-prize"][data-id="${g.id}"]`);
+  await until(host, () => window.__G.S.minis.list[0].mvpPrize === true);
+  ok(true, "📊 a stat per player, and 🎟 for the best performance, ticked on the game");
   await host.click('.ideas .chipbtn:has-text("Speed Wrap")');
   await until(host, () => window.__G.S.minis.list.length === 2);
   await host.fill("#mini-new-name", "Cookie Stack");
@@ -295,6 +303,16 @@ async function until(page, fn, arg, timeout = 8000) {
   await shot(wife1, "m09-phone-youre-up");
   await shot(host, "m10-host-h2h");
   const firstHusband = m.p1.id;
+  // the host keeps the count while they throw
+  ok((await host.textContent(".statsheet .ss-head")).includes("Snowballs"), "the stat sheet is right there in the controls while they play");
+  const sheetRow = (pid) => `.statsheet .ss-row[data-key="ss-${pid}"]`;
+  for (let i = 0; i < 3; i++) await host.locator(`${sheetRow(m.p1.id)} .btn.xs`).last().click();
+  await until(host, (pid) => window.__G.S.minis.list[0].tally[pid] === 3, m.p1.id);
+  await host.fill(`${sheetRow(m.p2.id)} .ss-num`, "5");
+  await host.locator(`${sheetRow(m.p2.id)} .ss-num`).dispatchEvent("change");
+  await until(host, (pid) => window.__G.S.minis.list[0].tally[pid] === 5, m.p2.id);
+  ok(true, "…tapped up with + or typed straight in");
+  await shot(host, "m10b-host-stats");
   await key(host, "1");
   await until(board, () => document.querySelector(".tally .team1 b")?.textContent === "1");
   eq((await state(host)).scores, { team1: 0, team2: 0 }, "winner-takes-all game: no points yet");
@@ -327,9 +345,23 @@ async function until(page, fn, arg, timeout = 8000) {
   ok((await board.textContent(".mresult")).includes("1 – 1") || true, "the big screen shows the result straight away");
   await shot(board, "m11b-board-auto-finish");
 
+  // ---- closing it out: the sheet, and who had the best performance ----
+  await until(host, () => !!document.querySelector(".statsheet"));
+  const sheetTxt = await host.textContent(".statsheet");
+  ok(sheetTxt.includes("Snowballs") && /\dW–\dL/.test(sheetTxt), "the stat sheet comes back up with each player's record when the game is closed out");
+  const mvpId = m.p2.id; // the wife who threw 5
+  await host.locator(`.statsheet .ss-row[data-key="ss-${mvpId}"] .btn.xs`).last().click();
+  await until(host, (pid) => (window.__G.S.minis.list[0].mvp || {}).pid === pid, mvpId);
+  ok((await host.textContent(".statsheet .ss-foot")).includes("best performance"), "⭐ the host picks the best performance");
+  const prizes = await host.evaluate(async () => { const E2 = await import("/js/engine.js"); return E2.scratchIts(window.__G.S).map((x) => x.what); });
+  ok(prizes.some((x) => x.includes("best performance")), `…with a 🎟 on the host's list: ${prizes.join(", ")}`);
+  await shot(host, "m11c-host-mvp");
+
   // play it again to check the results list and the finish dialog
   await host.click('.r-buttons .btn:has-text("Back to the mini games")');
   await until(host, () => !window.__G.S.minis.current);
+  await until(board, () => [...document.querySelectorAll(".mcard")].some((c) => c.textContent.includes("⭐")));
+  ok(true, "…and the big screen shows who had the best performance on the games list");
   const g1 = (await state(host)).minis.list[0].id;
   await act(host, "miniReset", { id: g1 });
   await act(host, "miniPlay", { id: g1 });
@@ -655,7 +687,7 @@ async function until(page, fn, arg, timeout = 8000) {
   await until(solo, () => window.__G.S.minis.list.some((x) => x.type === "all"));
   const tug2 = (await minis(solo)).find((x) => x.type === "all");
   ok((await solo.textContent(`.minicard[data-key="mini-${tug2.id}"]`)).includes("no scores to type"), "the card says everyone plays at once and you just tap who won");
-  ok(!(await solo.$(`.minicard[data-key="mini-${tug2.id}"] .drawtick:not(.prizetick)`)), "…so there's no two-tables tick box on it");
+  ok(!(await solo.$(`.minicard[data-key="mini-${tug2.id}"] .drawtick:not(.prizetick):not(.statstick)`)), "…so there's no two-tables tick box on it");
   await solo.click(`.minicard[data-key="mini-${tug2.id}"] [data-action="act"][data-p*="miniPlay"]`);
   await until(solo, () => window.__G.S.minis.current === window.__G.S.minis.list.find((x) => x.type === "all").id);
   ok((await solo.textContent(".r-status")).includes("everyone plays at the same time"), "the controls say the whole room is playing");

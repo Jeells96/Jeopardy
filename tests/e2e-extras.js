@@ -106,7 +106,15 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   await board.goto(URL + "#/board");
   await board.waitForSelector(".stage");
   ok(await board.evaluate(() => window.__G.soundOn === true), "sound is on by default");
+  // a browser won't make a sound until the page is tapped, and a TV never is — so the
+  // board says so across the bottom of the screen until somebody taps anywhere on it
+  await board.waitForSelector(".soundgate");
+  ok((await board.textContent(".soundgate")).includes("Tap anywhere"), "a board that hasn't been tapped says so, big, so nobody wonders why it's silent");
+  ok(await board.$eval(".soundgate", (e) => getComputedStyle(e).pointerEvents === "none"), "…without swallowing the tap");
   await board.click(".stage", { position: { x: 5, y: 5 } }); // any tap lets the browser play sound
+  await until(board, () => !document.querySelector(".soundgate"));
+  ok(true, "…and one tap anywhere on the screen turns the sound on");
+  ok(!!(await board.$('.board-tools [data-action="test-sound"]')), "every board has a 🔔 Test button, so you can check each screen that's showing it");
   const P = {};
   for (const [n, t] of [["Jen", "team1"], ["Kim", "team2"]]) {
     const p = await device(n, { width: 390, height: 844 });

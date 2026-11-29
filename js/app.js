@@ -219,7 +219,9 @@ function showNet(back) {
   }
   netShown = true;
   el.className = "netbar show";
-  el.textContent = isPlayerRoute() && G.me ? "❄️ Lost the signal to the North Pole — reconnecting… (buzzes won't count until you're back)" : "❄️ Lost the signal to the North Pole — reconnecting…";
+  // It reconnects by itself, but after a long sleep a phone sometimes needs a nudge —
+  // so there's always a way back in without closing the page.
+  el.innerHTML = `${isPlayerRoute() && G.me ? "❄️ Lost the signal to the North Pole — reconnecting… (buzzes won't count until you're back)" : "❄️ Lost the signal to the North Pole — reconnecting…"} <button class="netbar-btn" data-action="reload">🔄 Reconnect</button>`;
 }
 window.addEventListener("online", netState);
 window.addEventListener("offline", netState);
@@ -627,6 +629,10 @@ async function handle(a, p, el) {
       await Sounds.wake();
       Sounds.play("buzz");
       return render();
+    case "test-sound":
+      await Sounds.wake();
+      Sounds.play("correct");
+      return render();
     case "toggle-sound":
       if (Sounds.soundEnabled()) Sounds.disableSound(); else Sounds.enableSound();
       G.soundOn = Sounds.soundEnabled();
@@ -723,6 +729,21 @@ async function handle(a, p, el) {
       return render();
     }
     case "join-team": G.ui.joinTeam = el.dataset.team; return render();
+    case "claim": {
+      const p = G.P.find((x) => x.id === el.dataset.pid);
+      if (!p) return;
+      G.me = { name: p.name, team: p.team };
+      G.deviceId = p.id;
+      G.ui.kicked = false;
+      G.ui.rejoin = false;
+      Sounds.wake();
+      G.soundOn = Sounds.soundEnabled();
+      render();
+      keepAwake();
+      try { await D.claimPlayer(p.id, p.name, p.team); } catch (e) { console.warn(e); }
+      return;
+    }
+    case "rejoin-open": G.ui.rejoin = !G.ui.rejoin; return render();
     case "join": {
       const name = cleanName(document.getElementById("jn-name").value);
       if (!name || !G.ui.joinTeam || nameTaken(name, G.P.filter((p) => p.id !== G.deviceId))) return;
@@ -834,6 +855,9 @@ document.addEventListener("change", async (e) => {
     else if (k === "mini-tables") await D.act("miniUpdate", { id: el.dataset.id, patch: { tables: el.checked ? 2 : 1 } });
     else if (k === "mini-timed") await D.act("miniUpdate", { id: el.dataset.id, patch: { timed: el.checked } });
     else if (k === "mini-prize") await D.act("miniUpdate", { id: el.dataset.id, patch: { prize: el.checked } });
+    else if (k === "mini-stats") await D.act("miniUpdate", { id: el.dataset.id, patch: { stats: el.checked } });
+    else if (k === "mini-mvp-prize") await D.act("miniUpdate", { id: el.dataset.id, patch: { mvpPrize: el.checked } });
+    else if (k === "mini-stat") await D.act("miniStatSet", { id: el.dataset.id, pid: el.dataset.pid, value: el.value });
     else if (k === "award-on") await D.act("setAward", { id: el.dataset.id, on: el.checked });
     else if (k === "award-prize") await D.act("setAward", { id: el.dataset.id, prize: el.checked });
     else if (k === "mini-player") await D.act("miniSetPlayer", { id: el.dataset.id, team: el.dataset.team || null, pid: el.value, matchId: el.dataset.ref || undefined, turnId: el.dataset.ref || undefined });
@@ -938,8 +962,21 @@ window.addEventListener("hashchange", () => { G.ui.drawer = false; G.ui.modal = 
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { keepAwake(); D.syncClock(); checkForUpdate(); } });
 window.addEventListener("pageshow", (e) => { if (e.persisted) checkForUpdate(); });
 
+// A browser holds sound back until the page has been tapped. On a board screen that tap
+// can land anywhere — the gate covers the screen, but a stray tap on the board, a key on
+// the laptop or the TV remote's OK button all count too.
+function wakeOnAnyTap() {
+  const go = async () => {
+    if (!Sounds.soundEnabled() || !Sounds.blocked()) return;
+    await Sounds.wake();
+    render();
+  };
+  for (const ev of ["pointerdown", "touchend", "keydown", "click"]) document.addEventListener(ev, go, true);
+}
+
 function boot() {
   G.render = render;
+  wakeOnAnyTap();
   Dr.initHoldButtons((action, el) => handle(action, {}, el).catch((err) => toast(err.message || String(err), "bad")));
   G.me = D.getLocalIdentity();
   G.soundOn = Sounds.initFromPref(isBoardRoute());

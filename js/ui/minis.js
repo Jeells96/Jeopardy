@@ -146,6 +146,7 @@ function hub(G, M, opts) {
         <div class="mc-name">${esc(g.name)}</div>
         <div class="mc-meta">${typeLabel(g)} · ${money(g.points)}${g.type === "h2h" && g.award === "match" ? " a win" : ""}</div>
         ${tag}
+        ${g.mvp ? `<div class="mc-mvp">⭐ ${esc(g.mvp.name)}</div>` : ""}
       </div>`;
     }).join("")}</div>
   </div>`;
@@ -271,10 +272,50 @@ export function miniSteps(G, opts = {}) {
   const g = currentGame(E.minisOf(G.S));
   if (g && g.status === "active") {
     timerSteps(G, g, out);
+    if (g.stats) out.panel = (out.panel || "") + statSheet(G, g);
     out.buttons.push({ label: "↶ Undo start", action: "mini-unstart", params: { id: g.id }, kind: "ghost", key: "" });
   }
   return out;
 }
+// 📊 The stat sheet. While a game is played it's the host's notepad — a number per
+// player he can tap up and down or type into. When the game is over it's what he looks at
+// to say who had the best night of it (and hand them the 🎟).
+function statRows(G, g) {
+  const sheet = E.miniSheet(g, G.P);
+  const seen = new Set(sheet.map((r) => r.pid));
+  const rest = (G.P || []).filter((p) => !seen.has(p.id) && E.TEAMS.includes(p.team))
+    .map((p) => ({ pid: p.id, name: p.name, team: p.team, wins: 0, losses: 0, ties: 0, played: 0, best: null, stat: null }));
+  return [...sheet, ...rest];
+}
+function statLine(G, g, r) {
+  const bits = [];
+  if (r.wins || r.losses || r.ties) bits.push(`${r.wins}W–${r.losses}L${r.ties ? `–${r.ties}T` : ""}`);
+  if (r.best != null) bits.push(scoreText(g, r.best));
+  if (!bits.length && !r.played) bits.push("hasn't played");
+  return bits.join(" · ");
+}
+export function statSheet(G, g, { pick = false } = {}) {
+  if (!g || (!g.stats && !pick)) return "";
+  const rows = statRows(G, g);
+  if (!rows.length) return "";
+  const label = E.statLabelOf(g);
+  const live = g.status !== "done";
+  const mvp = g.mvp || null;
+  return `<div class="mpanel statsheet" data-key="stats-${esc(g.id)}">
+    <div class="ss-head">📊 ${esc(label)}${pick ? ` <small>— tap ⭐ for the best performance${g.mvpPrize ? " (they get a 🎟)" : ""}</small>` : ""}</div>
+    <div class="ss-rows">${rows.map((r) => `<div class="${cls("ss-row", r.team, mvp && mvp.pid === r.pid && "mvp")}" data-key="ss-${esc(r.pid)}">
+      <span class="ss-name">${esc(r.name)}<small>${esc(statLine(G, g, r))}</small></span>
+      ${g.stats && live ? `<span class="ss-tally">
+        <button class="btn ghost xs" ${actAttr("miniStatBump", { id: g.id, pid: r.pid, by: -1 })} aria-label="One less for ${esc(r.name)}">−</button>
+        <input class="ss-num" type="number" inputmode="numeric" value="${r.stat == null ? "" : r.stat}" aria-label="${esc(label)} for ${esc(r.name)}" data-change="mini-stat" data-id="${esc(g.id)}" data-pid="${esc(r.pid)}" data-key="sn-${esc(g.id)}-${esc(r.pid)}">
+        <button class="btn ghost xs" ${actAttr("miniStatBump", { id: g.id, pid: r.pid, by: 1 })} aria-label="One more for ${esc(r.name)}">+</button>
+      </span>` : g.stats ? `<span class="ss-num done">${r.stat == null ? "—" : esc(String(r.stat))}</span>` : ""}
+      ${pick ? `<button class="${cls("btn", "xs", mvp && mvp.pid === r.pid ? "primary" : "ghost")}" ${actAttr("miniSetMvp", { id: g.id, pid: mvp && mvp.pid === r.pid ? null : r.pid })} aria-label="Best performance: ${esc(r.name)}">⭐</button>` : ""}
+    </div>`).join("")}</div>
+    ${pick && mvp ? `<div class="ss-foot">⭐ <b>${esc(mvp.name)}</b> had the best performance${g.mvpPrize ? " — 🎟 scratch-it" : ""}.</div>` : ""}
+  </div>`;
+}
+
 // ⏱ The game clock — one for the whole game, whatever is happening at the tables.
 function timerSteps(G, g, out) {
   if (!g.timed) return;
@@ -339,6 +380,10 @@ function gameSteps(G, { privateView = false } = {}) {
   if (g.status === "done") {
     const r = resultBits(G, g);
     status = `<b>${esc(g.name)}</b> — ${esc(r.text)}${r.pts ? ` <b>${r.pts}</b>` : ""}`;
+    // Closing it out: the stat sheet, and who had the best performance.
+    const wantMvp = g.mvpPrize || g.stats;
+    if (wantMvp) panel = statSheet(G, g, { pick: true });
+    if (wantMvp && g.mvpPrize && !g.mvp) status += ` <span class="muted">⭐ pick the best performance below — they get a 🎟</span>`;
     btn("↩ Back to the mini games", "act", act("miniClose"), "primary", "Space");
     return { status, panel, buttons: B };
   }
@@ -623,6 +668,9 @@ export function minisTab(G) {
         ${g.timed ? `<label class="pts secs"><input type="number" inputmode="numeric" min="5" max="3600" value="${g.seconds}" aria-label="Seconds on the clock" ${field(g, "seconds")}><span>seconds <small>(${timerLabel(g)})</small></span></label>` : `<span class="muted small">Tick it for a game played against the clock</span>`}
       </div>`}
       ${g.type === "h2h" || isDraw(g) ? "" : `<label class="mini-row drawtick prizetick"><input type="checkbox"${g.prize ? " checked" : ""} data-change="mini-prize" data-id="${esc(g.id)}" data-key="mf-${esc(g.id)}-prize"><span>🎟 Scratch-it <small>— for whoever wins it for their team</small></span></label>`}
+      ${isDraw(g) ? "" : `<label class="mini-row drawtick statstick"><input type="checkbox"${g.stats ? " checked" : ""} data-change="mini-stats" data-id="${esc(g.id)}" data-key="mf-${esc(g.id)}-stats"><span>📊 Keep a stat for each player <small>— your own notepad while they play</small></span></label>`}
+      ${g.stats && !isDraw(g) ? `<div class="mini-row"><input class="unit grow" value="${esc(g.statLabel || "")}" maxlength="16" placeholder="What you're counting, e.g. cups" aria-label="Stat name" ${field(g, "statLabel")}></div>` : ""}
+      ${isDraw(g) ? "" : `<label class="mini-row drawtick prizetick"><input type="checkbox"${g.mvpPrize ? " checked" : ""} data-change="mini-mvp-prize" data-id="${esc(g.id)}" data-key="mf-${esc(g.id)}-mvpPrize"><span>🎟 Scratch-it for the best performance <small>— you pick the player when you close the game out</small></span></label>`}
       ${isDraw(g) || g.type === "all" ? "" : `<label class="mini-row drawtick"><input type="checkbox"${(g.tables || 1) > 1 ? " checked" : ""} data-change="mini-tables" data-id="${esc(g.id)}" data-key="mf-${esc(g.id)}-tables"><span>⏩ Two tables at once <small>— ${(g.tables || 1) > 2 ? `played at ${g.tables} tables at the same time` : "the same game runs at both tables, so you get through it twice as fast"}</small></span></label>`}
       <textarea class="desc auto" rows="1" maxlength="240" placeholder="How to play (shown on the big screen) — optional" aria-label="How to play" ${field(g, "desc")}>${esc(g.desc)}</textarea>
       <div class="mini-row foot">${state}<span class="grow"></span>

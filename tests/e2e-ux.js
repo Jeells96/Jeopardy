@@ -98,6 +98,27 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   P["Ann K"] = dup;
   await until(host, () => window.__G.P.length === 4);
 
+  // ---- lost your place? tap your own name and this phone picks it back up ----
+  {
+    const lost = await device("lost-phone", { width: 390, height: 844 });
+    await lost.goto(URL);
+    await lost.waitForSelector(".join");
+    await lost.click('[data-action="rejoin-open"]');
+    await lost.waitForSelector(".rejoin-list");
+    const names = await lost.$$eval(".rejoin-pick", (es) => es.map((e) => e.textContent));
+    ok(names.some((n) => n.startsWith("Ann Bell")), "a phone that lost its place can see everyone who's already joined");
+    await shot(lost, "u01b-phone-rejoin");
+    const annId = await P.Ann.evaluate(() => window.__G.deviceId);
+    await lost.click(`.rejoin-pick[data-pid="${annId}"]`);
+    await until(lost, () => !!document.querySelector(".phone"));
+    const same = await lost.evaluate(() => window.__G.deviceId);
+    ok(same === annId, "tapping her own name puts her back in as herself — same player, everything she's done kept");
+    ok((await lost.textContent(".phone")).includes("Ann"), "…and her phone is hers again");
+    await lost.close();
+    await until(host, () => window.__G.P.length === 4);
+    ok(true, "nobody new was added to the game");
+  }
+
   // ---- the board on the phones ----
   console.log("Jeopardy");
   await act(host, "setSettings", { patch: { answerSeconds: 20 } });
@@ -266,6 +287,13 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   await shot(board, "u09-board-awards");
   const fits = await board.evaluate(() => { const m = document.querySelector(".stage-main").getBoundingClientRect(); return [...document.querySelectorAll(".award, .aw-head, .over-title, .os")].every((el) => { const r = el.getBoundingClientRect(); return r.top >= m.top - 1 && r.bottom <= m.bottom + 1; }); });
   ok(fits, "winner, scores and awards all fit on the board");
+  ok(!awardsTxt.includes("Sketch Artist"), "an award the host switched off isn't given");
+  ok((await board.$$(".award .aw-prize")).length === 3, "every award he ticked says so on the board");
+  const dupe = await board.evaluate(() => {
+    const names = [...document.querySelectorAll(".award .aw-name")].map((el) => el.textContent.trim());
+    return names.length !== new Set(names).size;
+  });
+  ok(dupe, "one person can win more than one award");
   // worst case: all 8 awards, long names — the screen the host photographed was cut off
   const fits8 = await board.evaluate(() => {
     const box = document.querySelector(".awards");
@@ -279,13 +307,6 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   });
   ok(fits8, "all 8 awards with long names still fit — nothing runs off the bottom");
   await shot(board, "u09b-board-awards-all-8");
-  ok(!awardsTxt.includes("Sketch Artist"), "an award the host switched off isn't given");
-  ok((await board.$$(".award .aw-prize")).length === 3, "every award he ticked says so on the board");
-  const dupe = await board.evaluate(() => {
-    const names = [...document.querySelectorAll(".award .aw-name")].map((el) => el.textContent.trim());
-    return names.length !== new Set(names).size;
-  });
-  ok(dupe, "one person can win more than one award");
   ok((await host.textContent(".r-panel")).includes("Scratch-its to hand out"), "the host's controls list who to hand a scratch-it to");
   await until(P.Ann, () => !!document.querySelector(".night .night-stats"));
   const night = await P.Ann.textContent(".night");

@@ -136,6 +136,16 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   ok(await P.Rick.isVisible(".buzz.wait"), "phones show a WAIT buzzer while the clue is read");
   ok((await remote.textContent(".s-ans")).includes("Home Alone"), "remote shows the secret answer");
   ok(!(await board.textContent(".stage")).includes("Home Alone"), "answer is NOT on the projector");
+  // the minute on the clock sits in its own slot in the header — never over the value,
+  // and the holly hangs off the bottom corner, clear of the category name
+  const head = await board.evaluate(() => {
+    const box = (sel) => { const e = document.querySelector(sel); return e && e.getBoundingClientRect(); };
+    const cat = box(".clue-cat"), clock = box(".qclock"), val = box(".clue-val");
+    const cs = getComputedStyle(document.querySelector(".stage-main"), "::after");
+    return { ok: !!(cat && clock && val), clear: cat && clock && val && cat.right < clock.left && clock.right < val.left, holly: cs.top === "auto" || parseFloat(cs.top) > 100 };
+  });
+  ok(head.ok && head.clear, "the question clock has its own place in the header — it isn't on top of the value");
+  ok(head.holly, "the holly sprig is off the category name");
   await key(host, "Space"); // open buzzers
   await until(P.Jo, () => !!document.querySelector(".buzz.live"));
   await Promise.all(Object.values(P).map((p) => p.dispatchEvent('[data-action="buzz"]', "pointerdown")));

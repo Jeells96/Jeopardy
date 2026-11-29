@@ -48,7 +48,7 @@ export function stage(G, opts = {}) {
 // runs out, it just keeps everyone moving.
 function questionClock(G, c) {
   const secs = (G.S.settings || {}).questionSeconds;
-  if (!secs || !c || !c.pickedAt) return "";
+  if (!secs || !c || !c.pickedAt || c.stage === "done") return "";
   const until = c.pickedAt + secs * 1000;
   if (G.now() > until) return `<div class="qclock up">⏱ 0:00</div>`;
   return `<div class="qclock"><span class="cd" data-deadline="${until}" data-format="ms"></span></div>`;
@@ -140,7 +140,7 @@ function clueCard(G) {
   if (c.stage === "dd") return ddSplash(G, c, q);
   const value = c.dd ? `Daily Double · ${money(c.dd.wager)}` : money(q.points);
   return `<div class="clue${c.dd ? " clue--dd" : ""}" data-key="clue-${esc(c.id)}">
-    <div class="clue-head"><span class="clue-cat">${esc(q.category)}</span><span class="clue-val">${esc(value)}</span></div>
+    <div class="clue-head"><span class="clue-cat">${esc(q.category)}</span>${questionClock(G, c)}<span class="clue-val">${esc(value)}</span></div>
     <div class="clue-body">
       <div class="clue-text"><span>${esc(q.question)}</span></div>
       ${q.type === "mcq" ? mcqBoard(c, q) : ""}
@@ -165,10 +165,6 @@ export function timerLights(deadline, totalMs) {
 }
 
 function clueStatus(G, c, q) {
-  const S = G.S;
-  const set = S.settings || {};
-  const qc = questionClock(G, c);
-  if (qc && c.stage !== "done") return qc + clueStatusInner(G, c, q);
   return clueStatusInner(G, c, q);
 }
 function clueStatusInner(G, c, q) {
@@ -253,7 +249,7 @@ function finalView(G) {
   if (f.stage === "clue") {
     const total = (S.settings.finalSeconds || 62) * 1000;
     return `<div class="clue final--clue" data-key="final-clue">
-      <div class="clue-head"><span class="clue-cat">${esc(cat)}</span><span class="clue-val">Final Jeopardy!</span></div>
+      <div class="clue-head"><span class="clue-cat">${esc(cat)}</span><span></span><span class="clue-val">Final Jeopardy!</span></div>
       <div class="clue-body"><div class="clue-text"><span>${esc(fq ? fq.question : "")}</span></div>
         ${fq && fq.type === "mcq" ? `<div class="bmcq n${fq.choices.filter(Boolean).length}">${fq.choices.map((ch, i) => `<div class="bchoice"><b>${"ABCDEF"[i]}</b><span>${esc(ch)}</span></div>`).join("")}</div>` : ""}</div>
       <div class="clue-foot">
