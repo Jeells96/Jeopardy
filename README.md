@@ -25,7 +25,12 @@ laptop) with the answer key and every control. Finish with an **ugly sweater vot
    that hasn't been tapped says **👆 Tap anywhere to turn the sound on** across the bottom
    of the screen until somebody does (the tap still does whatever you tapped). Once it's
    on, **🔔 Test** next to the 🔊 button plays a sound so you can check that screen is the
-   one you can hear.
+   one you can hear — it tells you it played, so you know to look at the device next.
+   **On an iPhone or iPad:** a web page's sound normally goes out on the *ringer* channel,
+   so the little switch on the side silences it and the volume keys change the ringer
+   rather than the media volume. The page now claims the **media** channel as soon as it's
+   tapped, which takes the mute switch out of it — but turn the volume up **while a sound
+   is playing** so you're moving the right one.
 4. **Players** scan the QR code on the lobby screen, type their name, pick **Husbands**
    or **Wives** and tap **Join the game 🎄** (their phone stays quiet — the board does the
    sound). (A team can rename itself from a phone.) A first name on its own is fine —

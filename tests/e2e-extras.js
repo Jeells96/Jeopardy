@@ -115,6 +115,13 @@ async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SH
   await until(board, () => !document.querySelector(".soundgate"));
   ok(true, "…and one tap anywhere on the screen turns the sound on");
   ok(!!(await board.$('.board-tools [data-action="test-sound"]')), "every board has a 🔔 Test button, so you can check each screen that's showing it");
+  // an iPhone puts a page's sound on the ringer channel, where the side switch kills it —
+  // the tap claims the media channel instead
+  ok(await board.evaluate(async () => { const S = await import("/js/sounds.js"); return S.onMediaChannel(); }),
+    "…and that tap puts the page on the media channel, so a phone's mute switch can't silence it");
+  await board.click('.board-tools [data-action="test-sound"]');
+  await until(board, () => (document.querySelector(".toast") || {}).textContent?.includes("Played it"));
+  ok(true, "🔔 Test says it played, and where to look if you still can't hear it");
   const P = {};
   for (const [n, t] of [["Jen", "team1"], ["Kim", "team2"]]) {
     const p = await device(n, { width: 390, height: 844 });

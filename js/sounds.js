@@ -33,10 +33,38 @@ export function initFromPref(on = true) { enabled = !!on; probe(); return enable
 // True while the browser is still holding sound back until someone taps the page.
 export const blocked = () => enabled && (!ctx || ctx.state !== "running");
 
+// An iPhone (and an iPad) puts a web page's sound on the *ringer* channel by default:
+// the little switch on the side silences it, and the volume keys change the ringer
+// instead of the media volume — so the page looks like it's playing and you hear nothing.
+// Playing a scrap of silence through a plain <audio> element, and asking for the
+// "playback" audio session where that's supported, moves the page onto the media channel,
+// where the mute switch is ignored and the volume keys do what you'd expect. It has to
+// happen on a tap, so it rides along with waking the audio engine.
+const SILENCE = "data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+let keeper = null;
+function claimMediaChannel() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* not supported */ }
+  try {
+    if (!keeper) {
+      keeper = new Audio(SILENCE);
+      keeper.loop = true;
+      keeper.playsInline = true;
+      keeper.setAttribute("playsinline", "");
+      keeper.volume = 1; // it IS silence — the volume only decides which channel it claims
+    }
+    const p = keeper.play();
+    if (p && p.catch) p.catch(() => { /* no tap yet */ });
+  } catch { /* ignore */ }
+}
+
+// True once this page has the media channel (so an iPhone's mute switch is out of it).
+export const onMediaChannel = () => !!keeper && !keeper.paused;
+
 function ensureCtx() {
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch { /* not supported */ }
     ctx = new AC();
     master = ctx.createGain();
     master.gain.value = 0.9;
@@ -46,13 +74,14 @@ function ensureCtx() {
 }
 // Called from a tap: start the audio engine and wait until it's actually running.
 export async function wake() {
+  claimMediaChannel();
   try { ensureCtx(); if (ctx && ctx.state !== "running") await ctx.resume(); } catch { /* ignore */ }
   unlockSpeech();
 }
 export function resume() {
   try { ensureCtx(); if (ctx && ctx.state === "suspended") ctx.resume(); } catch { /* ignore */ }
 }
-export function enableSound() { enabled = true; resume(); probe(); play("buzz"); unlockSpeech(); }
+export function enableSound() { enabled = true; claimMediaChannel(); resume(); probe(); play("buzz"); unlockSpeech(); }
 export function disableSound() { enabled = false; setFinalMusic(false); stop(...Object.keys(SLOTS)); }
 
 // Load every MP3 once and decode it for the Web Audio engine. Playing decoded buffers works

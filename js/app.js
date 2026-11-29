@@ -632,6 +632,11 @@ async function handle(a, p, el) {
     case "test-sound":
       await Sounds.wake();
       Sounds.play("correct");
+      // If it still can't be heard it's almost always the phone, not the page — say where
+      // to look instead of leaving the host tapping a button that seems to do nothing.
+      toast(Sounds.blocked()
+        ? "The browser is still holding the sound back — tap the screen once, then try again."
+        : "🔔 Played it. Nothing? On an iPhone check the switch on the side, and turn it up while a sound plays.", Sounds.blocked() ? "bad" : "");
       return render();
     case "toggle-sound":
       if (Sounds.soundEnabled()) Sounds.disableSound(); else Sounds.enableSound();
